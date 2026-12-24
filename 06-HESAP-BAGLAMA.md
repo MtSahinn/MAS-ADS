@@ -35,7 +35,14 @@ Developer token gerekmez; bu sistem 9 Eylül 2026'da kapandı. Hesabınıza doğ
 
 **Google Auth Platform** bölümünde:
 
-1. **Branding:** uygulama adı ve e-posta adresinizi girin.
+1. **Branding:** uygulama adı olarak `MAS-ADS` yazın ve e-posta adresinizi seçin. Sayfa alanları:
+
+   | Alan | Değer |
+   |---|---|
+   | Application home page | `https://mtsahinn.github.io/MAS-ADS/` |
+   | Privacy policy link | `https://mtsahinn.github.io/MAS-ADS/privacy.html` |
+   | Authorized domains | `mtsahinn.github.io` |
+
 2. **Audience:** kullanıcı türü olarak **External** seçin. Şirketiniz Google Workspace kullanıyorsa ve **Internal** seçilebiliyorsa onu seçin; o zaman 4. maddeyi atlayın.
 3. **Data Access:** şu kapsamı ekleyin:
 
