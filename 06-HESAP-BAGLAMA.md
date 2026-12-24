@@ -181,6 +181,8 @@ LinkedIn token ile bağlanır. `.env.local` dosyasına Client ID veya Client Sec
 3. Uygulamanın **Products** sekmesinde **Advertising API** için başvurun, erişim formunu doldurun ve onayı bekleyin. İlk seviye (Development) yeterlidir: yöneticisi olduğunuz reklam hesaplarını okumak için sınır yoktur.
 4. Onaydan sonra yine **Products** sekmesinde **View Ad Accounts → Add Ad Account** ile reklam hesabınızın numarasını ekleyin. Numara Campaign Manager'da yazar.
 5. [Token üreticisini](https://www.linkedin.com/developers/tools/oauth/token-generator) açın, uygulamanızı seçin, `r_ads` ve `r_ads_reporting` izinlerini işaretleyip token'ı kopyalayın.
+   - Bu izinler listede yoksa Advertising API başvurunuz henüz onaylanmamıştır; önce onayı bekleyin.
+   - "state parameter was modified" hatası LinkedIn'in sayfasındandır. Sayfayı gizli pencerede açın.
 6. Panelde **Bağlı hesaplar → Hesap bağla → LinkedIn Ads → Token ile bağla**. Token'ı yapıştırıp **Doğrula ve kaydet** deyin.
 7. Kayıtlı bağlantının yanındaki **Hesapları listele** ile reklam hesabını müşteriye atayın.
 

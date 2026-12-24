@@ -33,9 +33,9 @@ export function TokenForm({ initial }: { initial: TokenPlatform }) {
           options={(Object.keys(FORM) as TokenPlatform[]).map((value) => ({ value, label: FORM[value].option }))} className="w-full" />
       </div>
       <p className="text-sm text-soluk">{f.help}</p>
-      <Field id="token-ad" name="label" label="Bağlantı adı" placeholder={f.name} required maxLength={80} />
-      {/* Platform değişince alan sıfırlanır: bir platformun token'ı diğerine gönderilmesin. */}
-      <Field key={platform} id="token-deger" name="token" label={f.field} type="password" autoComplete="off" required hint="Kaydedilmeden önce platformda denenir. Şifreli saklanır ve bir daha gösterilmez." />
+      <Field id="token-ad" name="label" label="Bağlantı adı" placeholder={f.name} required maxLength={80} autoComplete="off" />
+      {/* Platform değişince alan sıfırlanır: bir platformun token'ı diğerine gönderilmesin. new-password: tarayıcı kayıtlı ID ve şifreyi doldurmasın. */}
+      <Field key={platform} id="token-deger" name="token" label={f.field} type="password" autoComplete="new-password" required hint="Kaydedilmeden önce platformda denenir. Şifreli saklanır ve bir daha gösterilmez." />
     </ActionForm>
   );
 }
