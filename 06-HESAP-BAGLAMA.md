@@ -15,7 +15,7 @@ Son kontrol: 24 Aralık 2026. Menü adları değişebilir; ekranda farklı bir �
    ```
 
 2. http://localhost:3100 adresine `ADMIN` ile girin. Geçici şifre `panel\.data\ILK-GIRIS.txt` dosyasında.
-3. **Müşteriler → Yeni müşteri** ile kendi şirketinizi ekleyin. Reklam hesapları bir müşteriye bağlandığı için bu kayıt gerekli.
+3. **Müşteri Yönetimi → Yeni müşteri** ile kendi şirketinizi ekleyin. Reklam hesapları bir müşteriye bağlandığı için bu kayıt gerekli.
 
 > Gizli anahtarları ve token'ları sohbete yazmayın. Onları yalnızca aşağıda belirtilen dosyaya veya panele girin.
 

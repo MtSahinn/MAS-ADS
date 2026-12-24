@@ -12,11 +12,12 @@ import { addDemoSocial, linkSocial, syncSocialNow, unlinkSocial } from "./action
 export type Customers = { id: string; name: string }[];
 export type MetaConnection = { id: string; label: string; status: "ok" | "expired" | "error"; expiresAt: Date | null };
 
-function CustomerSelect({ id, customers }: { id: string; customers: Customers }) {
+/** selected: sayfanın üstünde seçili müşteri; form onunla açılır. */
+function CustomerSelect({ id, customers, selected }: { id: string; customers: Customers; selected: string | null }) {
   return (
     <div className="min-w-48">
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium">Müşteri</label>
-      <Select id={id} name="customerId" label="Müşteri" required defaultValue={customers.length === 1 ? customers[0]!.id : undefined} options={customers.map((c) => ({ value: c.id, label: c.name }))} className="w-full" />
+      <Select id={id} name="customerId" label="Müşteri" required defaultValue={selected ?? (customers.length === 1 ? customers[0]!.id : undefined)} options={customers.map((c) => ({ value: c.id, label: c.name }))} className="w-full" />
     </div>
   );
 }
@@ -54,7 +55,7 @@ export function SetupSteps({ missing = [] }: { missing?: string[] }) {
   );
 }
 
-export async function RemoteAccounts({ credentialId, customers, linked }: { credentialId: string; customers: Customers; linked: SocialAccountRow[] }) {
+export async function RemoteAccounts({ credentialId, customers, linked, selected }: { credentialId: string; customers: Customers; linked: SocialAccountRow[]; selected: string | null }) {
   const { accounts, missing, setup, error } = await listRemoteSocial(credentialId);
   if (error) return <Notice tone="bad">{error}</Notice>;
   if (accounts.length === 0) return setup ? <SetupSteps missing={missing} /> : <p className="text-sm text-soluk">Bu bağlantıyla erişilebilen sayfa veya profil yok. Yeniden bağlanırken Facebook penceresinde sayfalarınızı seçtiğinizden emin olun.</p>;
@@ -75,7 +76,7 @@ export async function RemoteAccounts({ credentialId, customers, linked }: { cred
                   <input type="hidden" name="credentialId" value={credentialId} />
                   <input type="hidden" name="network" value={a.network} />
                   <input type="hidden" name="externalId" value={a.externalId} />
-                  {owner ? <input type="hidden" name="customerId" value={owner.customerId} /> : <CustomerSelect id={`musteri-${a.network}-${a.externalId}`} customers={customers} />}
+                  {owner ? <input type="hidden" name="customerId" value={owner.customerId} /> : <CustomerSelect id={`musteri-${a.network}-${a.externalId}`} customers={customers} selected={selected} />}
                 </ActionForm>
               )}
             </li>
@@ -114,7 +115,7 @@ export function LinkedAccounts({ accounts }: { accounts: SocialAccountRow[] }) {
   );
 }
 
-export function Connections({ connections, showSetup }: { connections: MetaConnection[]; /** Henüz canlı hesap yoksa adımlar açık durur. */ showSetup: boolean }) {
+export function Connections({ connections, customerId, showSetup }: { connections: MetaConnection[]; customerId: string | null; /** Henüz canlı hesap yoksa adımlar açık durur. */ showSetup: boolean }) {
   const now = new Date();
   return (
     <Card title="Meta bağlantıları" action={!showSetup && <ConnectButton variant="secondary" />}>
@@ -125,7 +126,7 @@ export function Connections({ connections, showSetup }: { connections: MetaConne
             return (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0">
                 <p className="min-w-0 font-medium break-words">{c.label} {expired ? <Badge tone="bad">Süresi doldu</Badge> : c.status === "error" && <Badge tone="bad">Hatalı</Badge>}</p>
-                <Link href={`/admin/paylasimlar?baglanti=${c.id}`} prefetch={false} className={buttonClass("secondary")}>Hesapları listele</Link>
+                <Link href={`/admin/paylasimlar?baglanti=${c.id}${customerId ? `&musteri=${customerId}` : ""}`} prefetch={false} className={buttonClass("secondary")}>Hesapları listele</Link>
               </li>
             );
           })}
@@ -136,13 +137,13 @@ export function Connections({ connections, showSetup }: { connections: MetaConne
   );
 }
 
-export function DemoForm({ customers }: { customers: Customers }) {
+export function DemoForm({ customers, selected }: { customers: Customers; selected: string | null }) {
   return (
     <Card title="Demo hesap ekle">
       <p className="mb-4 text-sm text-soluk">Gerçek hesap bağlamadan denemek için örnek paylaşımlar oluşturur.</p>
       {customers.length === 0 ? <p className="text-sm">Önce bir müşteri oluşturun.</p> : (
         <ActionForm action={addDemoSocial} submit="Demo hesap ekle" pendingText="Ekleniyor…" className="space-y-4">
-          <CustomerSelect id="demo-musteri" customers={customers} />
+          <CustomerSelect id="demo-musteri" customers={customers} selected={selected} />
           <div>
             <label htmlFor="demo-ag" className="mb-1.5 block text-sm font-medium">Ağ</label>
             <Select id="demo-ag" name="network" label="Ağ" defaultValue="instagram" options={NETWORKS.map((n) => ({ value: n, label: NETWORK_LABEL[n] }))} className="w-full" />

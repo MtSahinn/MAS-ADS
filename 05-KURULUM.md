@@ -17,7 +17,7 @@ Panelde üç örnek müşteri ve demo reklam verisi hazırdır. Gerçek hesaplar
 
 ## İlk denemeler
 
-1. **Müşteriler → Yeni müşteri:** ID kendiliğinden önerilir, geçici şifre ekranda bir kez görünür.
+1. **Müşteri Yönetimi → Yeni müşteri:** ID kendiliğinden önerilir, geçici şifre ekranda bir kez görünür.
 2. **Bağlı hesaplar → Hesap bağla → Demo hesap ekle:** yeni müşteriye örnek veri bağlayın.
 3. Gizli pencerede müşteri olarak girin ve onun ne gördüğüne bakın.
 

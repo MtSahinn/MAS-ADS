@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/auth/session";
 
 const NAV = [
   { href: "/admin", label: "Özet", exact: true, also: ["/admin/panel/"] },
-  { href: "/admin/musteriler", label: "Müşteriler" },
+  { href: "/admin/musteriler", label: "Müşteri Yönetimi" },
   { href: "/admin/paylasimlar", label: "Paylaşımlar" },
   { href: "/admin/hesaplar", label: "Bağlı hesaplar", also: ["/admin/baglantilar"] },
 ];

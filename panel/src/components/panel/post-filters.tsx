@@ -6,10 +6,10 @@ import type { Network } from "@/lib/db/schema";
 import { PAGE_SIZE, PERIOD_LABEL, PERIODS, postQuery, SORT_LABEL, SORTS, type Period, type PostFilters as Filters, type PostSort } from "@/lib/social/filters";
 import { NETWORK_LABEL, NETWORKS } from "@/lib/social/networks";
 
-type Props = { filters: Filters; networks: Network[]; /** Yalnızca yönetici sayfasında dolu. */ customers?: { id: string; name: string }[]; children: ReactNode };
+type Props = { filters: Filters; networks: Network[]; children: ReactNode };
 
 /** Süzgeçler ve kapsadığı liste. Yeni liste gelirken önceki görünüm soluk halde yerinde kalır. */
-export function PostFilters({ filters, networks, customers = [], children }: Props) {
+export function PostFilters({ filters, networks, children }: Props) {
   const router = useRouter();
   const path = usePathname();
   const [pending, start] = useTransition();
@@ -17,10 +17,6 @@ export function PostFilters({ filters, networks, customers = [], children }: Pro
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        {(customers.length > 1 || filters.customerId) && (
-          <Select label="Müşteri" value={filters.customerId ?? "hepsi"} onChange={(v) => go({ customerId: v === "hepsi" ? null : v })} className="max-w-full"
-            options={[{ value: "hepsi", label: "Tüm müşteriler" }, ...customers.map((c) => ({ value: c.id, label: c.name }))]} />
-        )}
         {(networks.length > 1 || filters.network) && (
           <Select label="Ağ" value={filters.network ?? "hepsi"} onChange={(v) => go({ network: v === "hepsi" ? null : v as Network })}
             options={[{ value: "hepsi", label: "Tüm ağlar" }, ...NETWORKS.map((n) => ({ value: n as string, label: NETWORK_LABEL[n] }))]} />

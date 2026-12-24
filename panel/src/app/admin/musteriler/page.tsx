@@ -6,7 +6,7 @@ import { listCustomers, type CustomerStatus } from "@/lib/auth/customers";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatDate } from "./format";
 
-export const metadata: Metadata = { title: "Müşteriler" };
+export const metadata: Metadata = { title: "Müşteri Yönetimi" };
 const STATUS: Record<CustomerStatus, string> = { hepsi: "Tümü", aktif: "Aktif", pasif: "Pasif" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const filtered = q !== "" || status !== "hepsi";
   return (
     <>
-      <PageHeader title="Müşteriler" description="Giriş hesapları ve yetkiler.">
+      <PageHeader title="Müşteri Yönetimi" description="Giriş hesapları ve yetkiler.">
         <Link href="/admin/musteriler/yeni" className={buttonClass()}>Yeni müşteri</Link>
       </PageHeader>
       <form className="mb-4 flex flex-wrap items-end gap-3" role="search">

@@ -13,6 +13,7 @@ Panel bilgisayarınızda çalışıyor, yayında değil. **Google Ads ve Meta Ad
 | Özet: donut grafik, tarih ve işletme seçimi, platform kutuları | Bitti, tarayıcıda denendi. Toplamlar gerçek verinizin kopyasında da kontrol edildi |
 | Gündüz / gece modu, daha açık mavi-sarı arka plan | Bitti, iki modda ve telefon genişliğinde denendi |
 | Metriklerin yanında "i" açıklama balonu | Bitti, tarayıcıda denendi |
+| Paylaşımlar'ın en üstünde müşteri seçimi | Bitti. Liste, bağlı hesaplar ve formlar seçilen müşteriye göre değişir |
 | Bağlı hesaplar sayfası (üst menüde) | Bitti, yönetici ve müşteri girişiyle denendi |
 | Paylaşımlar: Instagram ve Facebook, küçük resimle | Demo hesapla denendi. **Gerçek hesap için ek Meta izni gerekiyor** |
 | Hollanda haritası: il, ilçe, mahalle | Bitti. Gerçek Google hesabınızdan 75 ilçe ve 79 posta kodu geldi, hepsi haritada yerini buldu |
