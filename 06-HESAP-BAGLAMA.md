@@ -174,14 +174,17 @@ Facebook "Invalid Scopes" hatası verirse, hatada adı geçen izinler 3. adımda
 
 ## 4. LinkedIn Ads
 
-LinkedIn'in uygulamanızı onaylaması gerekir.
+LinkedIn token ile bağlanır. `.env.local` dosyasına Client ID veya Client Secret yazmanız **gerekmez**. LinkedIn'in uygulamanızı onaylaması gerekir.
 
-1. [linkedin.com/developers/apps](https://www.linkedin.com/developers/apps) adresinde, şirket sayfanıza bağlı bir uygulama açın.
-2. **Products** sekmesinden **Advertising API** ürününe başvurun ve onayı bekleyin.
-3. Onaydan sonra uygulamanın token üreticisinde `r_ads` ve `r_ads_reporting` izinleriyle token oluşturun.
-4. Panelde **Bağlı hesaplar → Hesap bağla → LinkedIn Ads → Token ile bağla**.
+1. LinkedIn'de bir şirket sayfanız yoksa önce onu açın.
+2. [linkedin.com/developers/apps/new](https://www.linkedin.com/developers/apps/new) adresinde şirket sayfanıza bağlı bir uygulama oluşturun.
+3. Uygulamanın **Products** sekmesinde **Advertising API** için başvurun, erişim formunu doldurun ve onayı bekleyin. İlk seviye (Development) yeterlidir: yöneticisi olduğunuz reklam hesaplarını okumak için sınır yoktur.
+4. Onaydan sonra yine **Products** sekmesinde **View Ad Accounts → Add Ad Account** ile reklam hesabınızın numarasını ekleyin. Numara Campaign Manager'da yazar.
+5. [Token üreticisini](https://www.linkedin.com/developers/tools/oauth/token-generator) açın, uygulamanızı seçin, `r_ads` ve `r_ads_reporting` izinlerini işaretleyip token'ı kopyalayın.
+6. Panelde **Bağlı hesaplar → Hesap bağla → LinkedIn Ads → Token ile bağla**. Token'ı yapıştırıp **Doğrula ve kaydet** deyin.
+7. Kayıtlı bağlantının yanındaki **Hesapları listele** ile reklam hesabını müşteriye atayın.
 
-Token 60 gün geçerlidir, sonra yenisini eklemeniz gerekir.
+Token 60 gün geçerlidir, sonra yenisini eklemeniz gerekir. Token'ı kimseyle paylaşmayın.
 
 ---
 
