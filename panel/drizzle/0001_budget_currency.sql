@@ -1,0 +1,1 @@
+ALTER TABLE "customers" ADD COLUMN "max_daily_budget_currency" text DEFAULT 'TRY' NOT NULL;

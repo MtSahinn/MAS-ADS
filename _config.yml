@@ -1,0 +1,4 @@
+# GitHub Pages yalnızca README'yi yayınlar; kod ve belgeler sitede sayfa olmaz.
+title: MAS-ADS
+description: ADS yönetim paneli
+exclude: [panel, "0*.md"]

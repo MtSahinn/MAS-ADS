@@ -1,0 +1,60 @@
+@import "tailwindcss";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/bricolage-grotesque";
+
+/* Digitalization Solutions paleti (digitalizationsolutions.eu). Altın yalnızca ana eylem, seçim ve asıl veri içindir. */
+@theme {
+  --font-sans: "DM Sans Variable", "Segoe UI", sans-serif;
+  --font-baslik: "Bricolage Grotesque Variable", "DM Sans Variable", sans-serif;
+  --color-zemin: #090b0f;
+  --color-yuzey: #101319;
+  --color-yuzey-2: #191d25;
+  --color-murekkep: #f4f1ea;
+  --color-soluk: #a6a9b2;
+  --color-cizgi: #262a32;
+  --color-ana: #d6af5b;
+  --color-ana-koyu: #f0d496;
+  --color-ana-acik: #262116;
+  --color-ana-ustu: #14110a;
+  --color-gok: #a4b7dd;
+  --color-iyi: #7cc496;
+  --color-iyi-acik: #14231b;
+  --color-uyari: #eba46a;
+  --color-uyari-acik: #2a1d13;
+  --color-hata: #f08a7c;
+  --color-hata-acik: #2d1715;
+  --radius-kart: 8px;
+  --ease-cikis: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-hareket: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+html { color-scheme: dark; scrollbar-color: #3a404c transparent; }
+@layer base { * { scrollbar-width: thin; } }
+body { background: var(--color-zemin); color: var(--color-murekkep); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+h1, h2 { font-family: var(--font-baslik); letter-spacing: -0.015em; text-wrap: balance; }
+.sayi { font-variant-numeric: tabular-nums; }
+::selection { background: var(--color-ana); color: var(--color-ana-ustu); }
+:focus-visible { outline: 2px solid var(--color-ana); outline-offset: 2px; }
+summary { cursor: pointer; }
+
+/* Basınca hafif küçülme: düğme tıklamayı duyduğunu gösterir. */
+.basilir { transition: transform 140ms var(--ease-cikis), background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
+.basilir:active:not(:disabled) { transform: scale(0.97); }
+
+/* Açılır kutular tetikleyicisinden, pencereler ortadan açılır. Kapanış açılıştan hızlıdır. */
+.acilir { transform-origin: var(--transform-origin); transition: opacity 150ms var(--ease-cikis), transform 150ms var(--ease-cikis); }
+.acilir[data-starting-style], .acilir[data-ending-style] { opacity: 0; transform: scale(0.97); }
+.acilir[data-ending-style] { transition-duration: 100ms; }
+.pencere { transition: opacity 220ms var(--ease-cikis), transform 220ms var(--ease-cikis); }
+.pencere[data-starting-style], .pencere[data-ending-style] { opacity: 0; transform: scale(0.97); }
+.pencere[data-ending-style] { transition-duration: 140ms; }
+.perde { transition: opacity 200ms ease; }
+.perde[data-starting-style], .perde[data-ending-style] { opacity: 0; }
+
+.harita-kat { transform-origin: 0 0; transition: transform 420ms var(--ease-hareket); }
+
+@media (prefers-reduced-motion: reduce) {
+  .basilir:active:not(:disabled) { transform: none; }
+  .acilir, .pencere { transition-property: opacity; }
+  .harita-kat { transition: none; }
+}
