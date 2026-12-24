@@ -11,29 +11,29 @@
 @theme static {
   --font-sans: "DM Sans Variable", "Segoe UI", sans-serif;
   --font-baslik: "Bricolage Grotesque Variable", "DM Sans Variable", sans-serif;
-  --color-zemin: #0f1d42;
-  --color-yuzey: #1a2b58;
-  --color-yuzey-2: #24386c;
+  --color-zemin: #181e2c;
+  --color-yuzey: #222a3d;
+  --color-yuzey-2: #2d3750;
   --color-murekkep: #f4f1ea;
-  --color-soluk: #b7c2dd;
-  --color-cizgi: #384b80;
+  --color-soluk: #b9c0d0;
+  --color-cizgi: #3b4560;
   /* Giriş alanı ve seçim kutusu kenarı: zeminle en az 3:1. */
-  --color-kenar: #8a9ac4;
+  --color-kenar: #8791ab;
   /* ana: yazı, bağlantı, çizgi. ana-dolgu: altın düğme zemini; gündüz ikisi ayrışır, açık altın yazıda okunmaz. */
   --color-ana: #d6af5b;
   --color-ana-koyu: #f0d496;
-  --color-ana-acik: #3d3b47;
+  --color-ana-acik: #3e3b3b;
   --color-ana-dolgu: #d6af5b;
   --color-ana-dolgu-2: #f0d496;
   --color-ana-kenar: transparent;
   --color-ana-ustu: #14110a;
   --color-gok: #a4b7dd;
   --color-iyi: #83cc9d;
-  --color-iyi-acik: #1a4048;
+  --color-iyi-acik: #1f3f42;
   --color-uyari: #eba46a;
-  --color-uyari-acik: #403546;
+  --color-uyari-acik: #433638;
   --color-hata: #f59a8d;
-  --color-hata-acik: #472f48;
+  --color-hata-acik: #4a303c;
   --color-perde: rgb(6 10 20 / 0.62);
   --shadow-acilir: 0 16px 32px -8px var(--golge), 0 4px 10px -4px var(--golge);
   --radius-kart: 8px;
@@ -45,9 +45,9 @@
 /* Harita ve platform renkleri dataviz doğrulayıcısından geçti; yüzey rengi değişirse yeniden doğrulanır. */
 :root {
   color-scheme: dark;
-  --zemin-ust: #13265a; --zemin-alt: #52412d; --golge: rgb(4 8 18 / 0.5); --isik: rgb(196 126 8 / 0.37); --kaydirma: #5168a3;
+  --zemin-ust: #181e2c; --zemin-alt: #4b4330; --golge: rgb(4 8 18 / 0.5); --isik: rgb(255 198 64 / 0.22); --isik-orta: rgb(255 198 64 / 0.09); --kaydirma: #56607c;
   --harita-1: #80693a; --harita-2: #a08244; --harita-3: #bd9a4d; --harita-4: #dbb964; --harita-5: #f7e3b0;
-  --harita-sifir: #41527f; --harita-bos: #24386a; --harita-cizgi: #465a8f; --harita-sinir: #95a1bd; --harita-zemin: #1d2f60; --harita-zemin-cizgi: #2e427a;
+  --harita-sifir: #475169; --harita-bos: #2d3750; --harita-cizgi: #4c5672; --harita-sinir: #95a1bd; --harita-zemin: #252e43; --harita-zemin-cizgi: #364058;
   --p-google: #297dcb; --p-meta: #d98748; --p-tiktok: #b65d8c; --p-linkedin: #3fb2a6; --p-ai: #a588f6;
 }
 
@@ -75,7 +75,7 @@
   --color-hata: #b02f25;
   --color-hata-acik: #fce7e4;
   --color-perde: rgb(16 27 48 / 0.45);
-  --zemin-ust: #e9eef8; --zemin-alt: #f8f1dd; --golge: rgb(16 27 48 / 0.16); --isik: transparent; --kaydirma: #b3b9c6;
+  --zemin-ust: #e9eef8; --zemin-alt: #f8f1dd; --golge: rgb(16 27 48 / 0.16); --isik: transparent; --isik-orta: transparent; --kaydirma: #b3b9c6;
   /* Açık zeminde az → çok = açık → koyu. */
   --harita-1: #d2ac57; --harita-2: #b8903a; --harita-3: #9b7527; --harita-4: #805e1a; --harita-5: #64470e;
   --harita-sifir: #cfd5e0; --harita-bos: #eef0f5; --harita-cizgi: #b7bdc9; --harita-sinir: #6b7486; --harita-zemin: #f7f8fa; --harita-zemin-cizgi: #dde0e7;
@@ -87,14 +87,20 @@ html { scrollbar-color: var(--kaydirma) transparent; }
 [data-tema-gecis] *, [data-tema-gecis] *::before, [data-tema-gecis] *::after { transition: none !important; }
 @layer base { * { scrollbar-width: thin; } }
 body { background: var(--color-zemin); color: var(--color-murekkep); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-/* Sayfa zemini. Gündüz açık maviden sarıya geçiş; gece gece mavisi üstünde kenarlardan vuran sarı ışıklar. Ayrı katman, kaydırırken yeniden boyanmaz. */
+/* Sayfa zemini. Gündüz açık maviden sarıya geçiş; gece koyu mavi gri üstünde açık sarı ışıklar. Ayrı katman, kaydırırken yeniden boyanmaz. */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(160deg, var(--zemin-ust), var(--color-zemin) 50%, var(--zemin-alt)); }
+/* Işık alanları küçük tutulur: sarı, koyu mavinin üstünde seyreldikçe griye döner ve sayfayı bulandırır. Birbirlerine binmezler; zemin-alt tek ışığın en parlak yeridir. */
 :root:not([data-tema="gunduz"]) body::before {
   background:
-    radial-gradient(min(38rem, 62vw) 30rem at 102% 8%, var(--isik), transparent 72%),
-    radial-gradient(min(34rem, 48vw) 34rem at -6% 52%, var(--isik), transparent 72%),
-    radial-gradient(min(46rem, 80vw) 24rem at 92% 108%, var(--isik), transparent 72%),
-    linear-gradient(160deg, var(--zemin-ust), var(--color-zemin) 55%);
+    radial-gradient(min(24rem, 50vw) 22rem at 103% 0, var(--isik), var(--isik-orta) 45%, transparent),
+    radial-gradient(min(28rem, 60vw) 24rem at -3% 104%, var(--isik), var(--isik-orta) 45%, transparent),
+    var(--color-zemin);
+}
+/* Üst çubuğun çizgisinin hemen altından süzülen ışık; çubukla birlikte kayar. */
+.ust-cubuk { position: relative; }
+:root:not([data-tema="gunduz"]) .ust-cubuk::after {
+  content: ""; position: absolute; inset: 100% 0 auto; height: 7rem; z-index: -1; pointer-events: none;
+  background: radial-gradient(min(34rem, 60vw) 100% at 32% 0, var(--isik), var(--isik-orta) 40%, transparent);
 }
 h1, h2 { font-family: var(--font-baslik); letter-spacing: -0.015em; text-wrap: balance; }
 .sayi { font-variant-numeric: tabular-nums; }

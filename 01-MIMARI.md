@@ -141,10 +141,10 @@ Gece modu varsayılandır. Seçim `tema` çerezinde durur, sunucu sayfayı doğr
 
 | Renk | Gece | Gündüz | Kullanım |
 |---|---|---|---|
-| Zemin | `#0F1D42` | `#F3F2EC` | Sayfa. Gece: gece mavisi üstünde kenarlardan sarı ışıklar. Gündüz: maviden sarıya geçiş |
-| Yüzey | `#1A2B58` | `#FFFFFF` | Bölümler |
+| Zemin | `#181E2C` | `#F3F2EC` | Sayfa. Gece: üst çubuğun altında, sağ üstte ve sol altta yumuşak sarı ışık. Gündüz: maviden sarıya geçiş |
+| Yüzey | `#222A3D` | `#FFFFFF` | Bölümler |
 | Metin | `#F4F1EA` | `#101B30` | Ana metin |
-| İkincil metin | `#B7C2DD` | `#515A6B` | Açıklama, etiket |
+| İkincil metin | `#B9C0D0` | `#515A6B` | Açıklama, etiket |
 | Altın metin | `#D6AF5B` | `#7D5A12` | Bağlantı, seçim |
 | Altın düğme | `#D6AF5B` | `#D6AF5B` | Ana düğme |
 | Google | `#297DCB` | `#3863AD` | Platform ayrımı |

@@ -11,7 +11,7 @@ export function AppShell({ home, userName, nav, tools, children }: { home: strin
   return (
     <>
       <a href="#icerik" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-md focus:bg-yuzey-2 focus:px-4 focus:py-2">İçeriğe geç</a>
-      <header className="border-b border-cizgi">
+      <header className="ust-cubuk border-b border-cizgi">
         <div className="mx-auto flex max-w-[1480px] flex-wrap items-center gap-x-2 px-4 sm:gap-x-6 sm:px-6">
           <Link href={home} className="flex min-h-16 items-center" aria-label={`${APP_NAME}, ana sayfa`}>
             <Logo className="h-8 sm:h-9" />
