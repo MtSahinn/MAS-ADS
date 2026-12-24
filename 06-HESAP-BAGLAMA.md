@@ -143,7 +143,7 @@ Meta'nın kendi belgeleri bu ekranları adım adım anlatmıyor. Aşağıdaki me
 
 ## 3. Instagram ve Facebook paylaşımları
 
-Reklam bağlantısı paylaşımları okuyamaz, ek izin gerekir. Uygulamada rolü olan biri (siz) için App Review gerekmez.
+Reklam bağlantısı paylaşımları okuyamaz, ek izin gerekir. Uygulamada rolü olan biri (siz) için App Review de işletme doğrulaması da gerekmez. Uygulama "Yayınlanmamış" kalabilir.
 
 **Önce kontrol edin:** Instagram hesabınız işletme veya içerik üretici hesabı olmalı ve bir Facebook sayfasına bağlı olmalı.
 
@@ -151,16 +151,24 @@ Reklam bağlantısı paylaşımları okuyamaz, ek izin gerekir. Uygulamada rolü
 2. **Use cases → Add use cases** ile şu ikisini ekleyin:
    - **Manage everything on your Page**
    - **Manage messaging & content on Instagram**
-3. Uygulamanın giriş ayarlarında (**Facebook Login → Settings**) yönlendirme adresi istenirse şunu yazın:
+3. Her birinde **Customize → Permissions and features** bölümünü açıp şu izinlerin yanındaki **Add** düğmesine basın. Bunlar kendiliğinden eklenmez:
+
+   | Kullanım alanı | Eklenecek izinler |
+   |---|---|
+   | Manage everything on your Page | `pages_read_engagement`, `pages_read_user_content`, `read_insights` |
+   | Manage messaging & content on Instagram | `instagram_basic`, `instagram_manage_insights` |
+
+   Instagram tarafında **API setup with Facebook Login** kurulumunu seçin. `instagram_business_` ile başlayan izinler diğer kuruluma aittir, bu panelde kullanılmaz.
+4. Uygulamanın giriş ayarlarında (**Facebook Login → Settings**) yönlendirme adresi istenirse şunu yazın:
 
    ```text
    http://localhost:3100/api/oauth/meta/callback
    ```
 
-4. Panelde **Paylaşımlar** sayfasını açıp **Paylaşımları bağla** deyin. Facebook penceresinde sayfanızı ve Instagram hesabınızı seçip onaylayın.
-5. Listeden hesabı bir müşteriye atayın. Paylaşımlar resimleriyle birkaç dakikada gelir.
+5. Panelde **Paylaşımlar** sayfasını açıp **Paylaşımları bağla** deyin. Facebook penceresinde sayfanızı ve Instagram hesabınızı seçip onaylayın.
+6. Listeden hesabı bir müşteriye atayın. Paylaşımlar resimleriyle birkaç dakikada gelir.
 
-Facebook penceresi izin hatası verirse 2. adımdaki kullanım alanlarından biri eksiktir. Bu bağlantı yaklaşık 60 günde bir yenilenmek ister.
+Facebook "Invalid Scopes" hatası verirse, hatada adı geçen izinler 3. adımda eklenmemiştir. Bu bağlantı yaklaşık 60 günde bir yenilenmek ister.
 
 ---
 
@@ -209,5 +217,7 @@ Her anahtar tek bir reklam hesabına aittir. ChatGPT'de reklam vermiyorsanız bu
 - [Google: uygulama durumu ve 7 gün kuralı](https://support.google.com/cloud/answer/15549945?hl=en)
 - [Google: OAuth istemcileri](https://support.google.com/cloud/answer/15549257?hl=en)
 - [Meta: yetkilendirme](https://developers.facebook.com/documentation/ads-commerce/marketing-api/get-started/authorization)
+- [Meta: kullanım alanları ve izinler tablosu](https://developers.facebook.com/documentation/development/create-an-app/use-cases-permission-mapping)
+- [Meta: işletme doğrulaması](https://developers.facebook.com/docs/development/release/business-verification)
 - [Meta: uygulama oluşturma](https://developers.facebook.com/docs/development/create-an-app/)
 - [Airbyte: Meta token adımları (üçüncü taraf)](https://docs.airbyte.com/integrations/sources/facebook-marketing)

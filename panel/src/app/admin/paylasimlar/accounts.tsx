@@ -39,9 +39,16 @@ export function SetupSteps({ missing = [] }: { missing?: string[] }) {
           <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer" className="text-ana hover:underline">Meta uygulama panelinde<span className="sr-only"> (yeni sekme)</span></a> uygulamanızı açın ve şu iki kullanım alanını (use case) ekleyin:
           <ul className="mt-1.5 list-disc space-y-1 pl-5" lang="en"><li className="font-medium">Manage everything on your Page</li><li className="font-medium">Manage messaging &amp; content on Instagram</li></ul>
         </li>
+        <li>
+          Her kullanım alanında <span className="font-medium" lang="en">Customize → Permissions and features</span> bölümünü açın ve şu izinlerin yanındaki <span className="font-medium" lang="en">Add</span> düğmesine basın. Kendiliğinden eklenmezler:
+          <ul className="mt-1.5 list-disc space-y-1 pl-5">
+            <li><span lang="en">Page</span>: <span className="font-medium break-words">pages_read_engagement, pages_read_user_content, read_insights</span></li>
+            <li>Instagram: <span className="font-medium break-words">instagram_basic, instagram_manage_insights</span></li>
+          </ul>
+        </li>
         <li>Aşağıdaki düğmeyle Facebook&apos;a girin, okunacak sayfaları ve Instagram hesaplarını seçip onaylayın.</li>
       </ol>
-      <p className="text-soluk">Instagram hesabı işletme veya içerik üretici hesabı olmalı ve bir Facebook sayfasına bağlı olmalıdır. Facebook penceresi izin hatası verirse 1. adım eksik kalmıştır.</p>
+      <p className="text-soluk">Instagram hesabı işletme veya içerik üretici hesabı olmalı ve bir Facebook sayfasına bağlı olmalıdır. Facebook “Invalid Scopes” hatası verirse, hatada adı geçen izinler 2. adımda eklenmemiştir. Kendi hesabınız için işletme doğrulaması gerekmez, uygulama “yayınlanmamış” kalabilir.</p>
       <ConnectButton />
     </div>
   );
