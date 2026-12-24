@@ -15,6 +15,13 @@
       "when": 1798068864792,
       "tag": "0001_budget_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798121403475,
+      "tag": "0002_paylasim_ve_kelime",
+      "breakpoints": true
     }
   ]
 }

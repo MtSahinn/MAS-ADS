@@ -8,6 +8,8 @@ export * as t from "./schema";
 
 const MIGRATIONS = path.join(process.cwd(), "drizzle");
 const store = globalThis as unknown as { __adsDb?: Promise<Db> };
+/** Geliştirme sunucusu açıkken şema değişirse bu modül yeniden yüklenir; açık bağlantıya yeni göçler bir kez uygulanır. */
+let upToDate = false;
 
 async function connect(): Promise<Db> {
   const url = process.env.DATABASE_URL;
@@ -45,10 +47,21 @@ export async function connectEmbedded(dir?: string): Promise<Db> {
   return db as unknown as Db;
 }
 
+async function reapply(open: Promise<Db>): Promise<Db> {
+  const db = await open;
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  await migrate(db as unknown as Parameters<typeof migrate>[0], { migrationsFolder: MIGRATIONS });
+  return db;
+}
+
 export function getDb(): Promise<Db> {
   if (!store.__adsDb) {
     store.__adsDb = connect().catch((e) => { store.__adsDb = undefined; throw e; });
+  } else if (!upToDate && process.env.NODE_ENV === "development" && !process.env.DATABASE_URL) {
+    const open = store.__adsDb;
+    store.__adsDb = reapply(open).catch((e) => { store.__adsDb = open; upToDate = false; throw e; });
   }
+  upToDate = true;
   return store.__adsDb;
 }
 

@@ -113,17 +113,16 @@ describe("küçültülmüş haritalar", () => {
     return out;
   };
   const box = (p: [number, number][]) => [Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[1]))];
-  it.each([["turkey", 81, 0.12], ["world", 250, 1.6]] as const)("%s: tüm kodlar durur, sınırlar kaymaz", (name, count, tolerance) => {
-    const src = read(`src/lib/geo/${name}.json`), out = read(`public/maps/${name}.json`);
-    expect(out.locations).toHaveLength(count);
+  it("dünya: tüm kodlar durur, sınırlar kaymaz", () => {
+    const tolerance = 1.6, src = read("src/lib/geo/world.json"), out = read("public/maps/world.json");
+    expect(out.locations).toHaveLength(250);
     expect(out.locations.map((l) => [l.code, l.name])).toEqual(src.locations.map((l) => [l.code, l.name]));
     src.locations.forEach((l, i) => {
       const a = points(l.path), b = points(out.locations[i]!.path).map(([x, y]) => [x / 10, y / 10] as [number, number]);
       expect(b.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))).toBe(true);
       const A = box(a), B = box(b);
       // Dünya: ana karadan uzak, görünmeyecek kadar küçük adacıklar atıldığı için yalnızca dışarı taşma denetlenir.
-      if (name === "turkey") A.forEach((v, k) => expect(Math.abs(v - B[k]!), l.code).toBeLessThan(tolerance));
-      else { expect(B[0]!, l.code).toBeGreaterThan(A[0]! - tolerance); expect(B[1]!, l.code).toBeLessThan(A[1]! + tolerance); expect(B[2]!, l.code).toBeGreaterThan(A[2]! - tolerance); expect(B[3]!, l.code).toBeLessThan(A[3]! + tolerance); }
+      expect(B[0]!, l.code).toBeGreaterThan(A[0]! - tolerance); expect(B[1]!, l.code).toBeLessThan(A[1]! + tolerance); expect(B[2]!, l.code).toBeGreaterThan(A[2]! - tolerance); expect(B[3]!, l.code).toBeLessThan(A[3]! + tolerance);
     });
   });
 });

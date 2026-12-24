@@ -1,8 +1,9 @@
-import type { AdPlatformAdapter, DateRange, RemoteAccount, RemoteCampaign, RemoteDaily, RemoteGeo } from "@/lib/contracts";
+import type { AdPlatformAdapter, DateRange, RemoteAccount, RemoteCampaign, RemoteDaily, RemoteGeo, RemoteKeyword } from "@/lib/contracts";
 import { assertRange } from "./dates";
 import { AdsApiError } from "./errors";
 import { kindOfStatus, requestJson, type HttpDeps } from "./http";
 import { arr, int, isObj, num, numericId, obj, str, type Obj } from "./parse";
+import { mergeKeywords } from "./keywords";
 import { mergeGeo, normalizeCity, normalizeCountry, normalizePostal, normalizeRegion, type GoogleTarget } from "./regions";
 
 /**
@@ -52,6 +53,8 @@ const metricsOf = (r: Obj) => {
 };
 const METRICS = "metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions";
 const STATUS = { ENABLED: "active", PAUSED: "paused", REMOVED: "removed" } as const;
+/** Google'ın Türkiye için konum numarası */
+const TURKEY = "2792";
 const REGION_SEGMENTS = [["geo_target_region", "geoTargetRegion"], ["geo_target_province", "geoTargetProvince"], ["geo_target_state", "geoTargetState"]] as const;
 
 export function createGoogleAdapter(cfg: GoogleConfig, deps: HttpDeps = {}): AdPlatformAdapter {
@@ -164,6 +167,23 @@ export function createGoogleAdapter(cfg: GoogleConfig, deps: HttpDeps = {}): AdP
       });
     },
 
+    /** Performance Max kampanyalarında anahtar kelime yoktur; yalnızca arama ağı döner. */
+    async fetchKeywords(accountId, range) {
+      let rows: Obj[];
+      try {
+        rows = await query(accountId, `SELECT segments.date, ad_group_criterion.keyword.text, ${METRICS} FROM keyword_view WHERE ${between(range)}`);
+      } catch (e) {
+        // Ek ayrıntıdır: Google sorguyu reddederse kampanya ve konum verisi yine kaydedilir.
+        if (!(e instanceof AdsApiError) || e.kind !== "invalid") throw e;
+        console.warn("[google] anahtar kelimeler alınamadı", e.code ?? "");
+        return [];
+      }
+      return mergeKeywords(rows.flatMap((r): RemoteKeyword[] => {
+        const date = str(obj(r.segments).date), keyword = str(obj(obj(r.adGroupCriterion).keyword).text);
+        return date && keyword ? [{ date, keyword, ...metricsOf(r) }] : [];
+      }));
+    },
+
     /** user_location_view: kişinin fiziksel konumu (ilgilendiği yer değil). */
     async fetchGeo(accountId, range) {
       const base = (segment = "") => `SELECT segments.date, user_location_view.country_criterion_id${segment}, ${METRICS} FROM user_location_view WHERE ${between(range)}`;
@@ -200,11 +220,13 @@ export function createGoogleAdapter(cfg: GoogleConfig, deps: HttpDeps = {}): AdP
           return [];
         }
       };
-      const [cities, postals] = await Promise.all([fine("geo_target_city"), fine("geo_target_postal_code")]);
-      const cityOf = (r: Obj) => str(obj(r.segments).geoTargetCity), postalOf = (r: Obj) => str(obj(r.segments).geoTargetPostalCode);
+      // Doğrulanamadı: Türkiye ilçeleri city veya district alanında gelebilir. District yalnızca Türkiye'de gösterim varsa sorulur.
+      const turkish = countryRows.some((r) => countryOf(r) === TURKEY && metricsOf(r).impressions > 0);
+      const [cities, postals, districts] = await Promise.all([fine("geo_target_city"), fine("geo_target_postal_code"), turkish ? fine("geo_target_district") : []]);
+      const cityOf = (r: Obj) => str(obj(r.segments).geoTargetCity) ?? str(obj(r.segments).geoTargetDistrict), postalOf = (r: Obj) => str(obj(r.segments).geoTargetPostalCode);
 
       const names = new Set<string>();
-      for (const n of [...cities.map(cityOf), ...postals.map(postalOf)]) if (n) names.add(n);
+      for (const n of [...[...cities, ...districts].map(cityOf), ...postals.map(postalOf)]) if (n) names.add(n);
       for (const r of countryRows) if (/^[1-9]\d*$/.test(countryOf(r))) names.add(countryOf(r));
       for (const b of best.values()) for (const r of b.rows) { const n = str(obj(r.segments)[b.key]); if (n) names.add(n); }
       const targets = names.size ? await geoTargets(accountId, names) : new Map<string, GoogleTarget>();
@@ -219,7 +241,13 @@ export function createGoogleAdapter(cfg: GoogleConfig, deps: HttpDeps = {}): AdP
         out.push({ date: dateOf(r), level: "region", ...normalizeRegion(g?.name ?? id, g?.country ?? targets.get(country)?.country), ...metricsOf(r) });
       }
       const target = (n: string | null) => (n ? targets.get(n.replace(/^geoTargetConstants\//, "")) : undefined);
-      for (const r of cities) out.push({ date: dateOf(r), level: "city", ...normalizeCity(target(cityOf(r)), targets.get(countryOf(r))?.country), ...metricsOf(r) });
+      const placeOfCity = (r: Obj) => normalizeCity(target(cityOf(r)), targets.get(countryOf(r))?.country);
+      // İki alan toplanmaz. İlçeye yerleşen gösterimi çok olan, eşitse yer bildirilen gösterimi çok olan seçilir.
+      const seen = (rows: Obj[], ok: (r: Obj) => boolean) => rows.reduce((n, r) => n + (countryOf(r) === TURKEY && ok(r) ? metricsOf(r).impressions : 0), 0);
+      const gain = (ok: (r: Obj) => boolean) => seen(districts, ok) - seen(cities, ok);
+      const byDistrict = (gain((r) => !placeOfCity(r).code.startsWith("?")) || gain((r) => !!cityOf(r))) > 0;
+      const chosen = byDistrict ? [...cities.filter((r) => countryOf(r) !== TURKEY), ...districts.filter((r) => countryOf(r) === TURKEY)] : cities;
+      for (const r of chosen) out.push({ date: dateOf(r), level: "city", ...placeOfCity(r), ...metricsOf(r) });
       for (const r of postals) out.push({ date: dateOf(r), level: "postal", ...normalizePostal(target(postalOf(r)), targets.get(countryOf(r))?.country), ...metricsOf(r) });
       return mergeGeo(out);
     },

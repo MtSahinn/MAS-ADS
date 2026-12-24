@@ -1,7 +1,7 @@
 import "server-only";
 import { and, between, eq, sql } from "drizzle-orm";
 import { audit } from "@/lib/audit";
-import type { ActionResult, DateRange, RemoteCampaign, SessionUser } from "@/lib/contracts";
+import type { ActionResult, DateRange, RemoteCampaign, RemoteKeyword, SessionUser } from "@/lib/contracts";
 import { getDb, t, type Db } from "@/lib/db";
 import { LIVE_WRITES_ENABLED } from "@/lib/env";
 import { addDays, assertRange, dateIn } from "./dates";
@@ -27,11 +27,16 @@ function defaultRange(a: Account, backfill: boolean): DateRange {
   return { from: from < first ? first : from, to };
 }
 
-/** İlçe ve posta kodu verisi sonradan eklendi: hiç yoksa Google hesabının geçmişi bir kez baştan çekilir. */
-async function needsPlaces(db: Db, a: Account): Promise<boolean> {
+/** İlçe, posta kodu ve anahtar kelime verisi sonradan eklendi: hiç yoksa Google hesabının geçmişi baştan çekilir. */
+async function needsBackfill(db: Db, a: Account): Promise<boolean> {
   if (a.platform !== "google" || a.source !== "live" || !a.lastSyncAt) return false;
-  const rows = await db.select({ level: t.geoMetrics.level }).from(t.geoMetrics).where(eq(t.geoMetrics.adAccountId, a.id)).groupBy(t.geoMetrics.level);
-  return rows.length > 0 && !rows.some((x) => x.level === "city" || x.level === "postal");
+  const [levels, keyword, search] = await Promise.all([
+    db.select({ level: t.geoMetrics.level }).from(t.geoMetrics).where(eq(t.geoMetrics.adAccountId, a.id)).groupBy(t.geoMetrics.level),
+    db.select({ k: t.keywordMetrics.keyword }).from(t.keywordMetrics).where(eq(t.keywordMetrics.adAccountId, a.id)).limit(1),
+    db.select({ id: t.campaigns.id }).from(t.campaigns).innerJoin(t.dailyMetrics, eq(t.dailyMetrics.campaignId, t.campaigns.id))
+      .where(and(eq(t.campaigns.adAccountId, a.id), eq(t.campaigns.objective, "SEARCH"))).limit(1),
+  ]);
+  return (levels.length > 0 && !levels.some((x) => x.level === "city" || x.level === "postal")) || (search.length > 0 && keyword.length === 0);
 }
 
 function* chunks<T>(rows: T[], size = 500) {
@@ -44,14 +49,15 @@ export async function syncAccount(adAccountId: string, range?: DateRange): Promi
   const [account] = await db.select().from(t.adAccounts).where(eq(t.adAccounts.id, adAccountId));
   if (!account) return { ok: false, error: "Reklam hesabı bulunamadı." };
   try {
-    const r = assertRange(range ?? defaultRange(account, await needsPlaces(db, account)));
+    const r = assertRange(range ?? defaultRange(account, await needsBackfill(db, account)));
     const startedAt = new Date();
     const adapter = await adapterForAccount(account);
-    const [campaigns, daily, geo] = await Promise.all([
+    const [campaigns, daily, geo, keywords] = await Promise.all([
       adapter.fetchCampaigns(account.externalId), adapter.fetchDaily(account.externalId, r), adapter.fetchGeo(account.externalId, r),
+      adapter.fetchKeywords?.(account.externalId, r) ?? [],
     ]);
     const inRange = (x: { date: string }) => x.date >= r.from && x.date <= r.to;
-    await store(db, account, startedAt, r, campaigns, daily.filter(inRange), mergeGeo(geo.filter(inRange)));
+    await store(db, account, startedAt, r, campaigns, daily.filter(inRange), mergeGeo(geo.filter(inRange)), keywords.filter(inRange));
     await noteCredentialResult(account.credentialId, null);
     return { ok: true };
   } catch (e) {
@@ -65,7 +71,7 @@ export async function syncAccount(adAccountId: string, range?: DateRange): Promi
 
 async function store(
   db: Db, account: Account, startedAt: Date, r: DateRange,
-  campaigns: RemoteCampaign[], daily: Awaited<ReturnType<Awaited<ReturnType<typeof adapterForAccount>>["fetchDaily"]>>, geo: ReturnType<typeof mergeGeo>,
+  campaigns: RemoteCampaign[], daily: Awaited<ReturnType<Awaited<ReturnType<typeof adapterForAccount>>["fetchDaily"]>>, geo: ReturnType<typeof mergeGeo>, keywords: RemoteKeyword[],
 ) {
   const adAccountId = account.id;
   await db.transaction(async (tx) => {
@@ -104,6 +110,8 @@ async function store(
     const ids = new Map((await tx.select({ id: t.campaigns.id, ext: t.campaigns.externalId }).from(t.campaigns).where(eq(t.campaigns.adAccountId, adAccountId))).map((c) => [c.ext, c.id]));
     await tx.delete(t.dailyMetrics).where(and(eq(t.dailyMetrics.adAccountId, adAccountId), between(t.dailyMetrics.date, r.from, r.to)));
     await tx.delete(t.geoMetrics).where(and(eq(t.geoMetrics.adAccountId, adAccountId), between(t.geoMetrics.date, r.from, r.to)));
+    await tx.delete(t.keywordMetrics).where(and(eq(t.keywordMetrics.adAccountId, adAccountId), between(t.keywordMetrics.date, r.from, r.to)));
+    for (const part of chunks(keywords)) await tx.insert(t.keywordMetrics).values(part.map((k) => ({ ...k, adAccountId })));
     for (const part of chunks(daily)) {
       await tx.insert(t.dailyMetrics).values(part.map(({ campaignExternalId, ...m }) => ({ ...m, campaignId: ids.get(campaignExternalId)!, adAccountId })));
     }

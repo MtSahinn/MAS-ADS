@@ -1,14 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Delta } from "@/components/panel/delta";
 import { Empty } from "@/components/panel/empty";
 import { FilterFrame } from "@/components/panel/filter-frame";
+import { SpendBusinesses } from "@/components/panel/spend-businesses";
+import { SpendOverview } from "@/components/panel/spend-overview";
 import { Badge, buttonClass, Card, PageHeader } from "@/components/ui";
+import { Bilgi } from "@/components/ui/bilgi";
 import { PLATFORM_LABEL } from "@/lib/ads/platforms";
 import { requireAdmin } from "@/lib/auth/session";
 import { DASH, formatMetric, formatMicros, formatRange, formatStamp } from "@/lib/reports/format";
+import { METRIC_INFO } from "@/lib/reports/metrics";
 import { buildAttention, getOverview, type OverviewCustomer } from "@/lib/reports/overview";
-import { parseFilters, previousRange, todayInIstanbul, type SearchParams } from "@/lib/reports/range";
+import { parseBusiness, parseFilters, previousRange, todayInIstanbul, type SearchParams } from "@/lib/reports/range";
+import { getSpend } from "@/lib/reports/spend";
 
 export const metadata: Metadata = { title: "Özet" };
 
@@ -16,14 +22,12 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   await requireAdmin();
   const now = new Date();
   const today = todayInIstanbul(now);
-  const filters = parseFilters(await searchParams, today);
-  const customers = await getOverview(filters.range, today);
+  const params = await searchParams;
+  const filters = parseFilters(params, today);
+  const [customers, { businesses, all, ...report }] = await Promise.all([
+    getOverview(filters.range, today), getSpend(filters.range, { businessId: parseBusiness(params), currency: filters.currency }),
+  ]);
   const attention = buildAttention(customers, filters.range, now);
-
-  // Aynı para birimindeki müşteriler toplanır; farklı para birimleri yan yana durur, toplanmaz.
-  const totals = new Map<string, number>();
-  for (const l of customers.flatMap((c) => c.lines)) totals.set(l.currency, (totals.get(l.currency) ?? 0) + l.current.costMicros);
-  const spend = [...totals].filter(([, v]) => v > 0).map(([c, v]) => formatMicros(v, c)).join(" · ");
 
   if (customers.length === 0) {
     return (
@@ -35,10 +39,13 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   }
   return (
     <>
-      <PageHeader title="Özet" description={`${formatRange(filters.range)}. Karşılaştırma: ${formatRange(previousRange(filters.range))}.${spend ? ` Yönetilen harcama: ${spend}.` : ""}`} />
-      <FilterFrame filters={{ ...filters, platform: null, currency: null }} today={today}>
-        {filters.notice && <p role="status" className="mb-4 text-sm text-uyari">{filters.notice}</p>}
-        <div className="space-y-6">
+      <PageHeader title="Özet" description={`${formatRange(filters.range)}. Karşılaştırma: ${formatRange(previousRange(filters.range))}.`} />
+      {filters.notice && <p role="status" className="mb-4 text-sm text-uyari">{filters.notice}</p>}
+      {report.notFound && <p role="status" className="mb-4 text-sm text-uyari">Seçilen işletme bulunamadı, tüm işletmeler gösteriliyor.</p>}
+      <FilterFrame filters={{ ...filters, platform: null }} today={today} keep={{ isletme: report.selected?.id ?? null }} currencies={report.currencies.map((c) => c.currency)} currency={report.currency}
+        aside={<SpendBusinesses businesses={businesses} all={all} selected={report.selected?.id ?? null} />}
+        below={(
+        <div className="space-y-4 lg:space-y-6">
           <Card title={attention.length > 0 ? `İlgilenilmesi gerekenler (${attention.length})` : "İlgilenilmesi gerekenler"}>
             {attention.length === 0 ? <p className="text-sm text-soluk">Şu anda uyarı yok. Veri güncelleme, harcama ve dönüşüm maliyeti olağan görünüyor.</p> : (
               <ul className="divide-y divide-cizgi text-sm">
@@ -60,11 +67,11 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                 <thead className="border-b border-cizgi text-xs text-soluk">
                   <tr>
                     <th scope="col" className="sticky left-0 bg-yuzey py-2 pr-3 pl-5 text-left font-medium">Müşteri</th>
-                    <th scope="col" className="px-3 text-right font-medium">Harcama</th>
-                    <th scope="col" className="px-3 text-right font-medium">Dönüşüm</th>
-                    <th scope="col" className="px-3 text-right font-medium">Dönüşüm maliyeti</th>
-                    <th scope="col" className="px-3 text-right font-medium">ROAS</th>
-                    <th scope="col" className="px-3 text-right font-medium">Bu ay / ay sonu tahmini</th>
+                    <InfoHead label="Harcama">{METRIC_INFO.costMicros}</InfoHead>
+                    <InfoHead label="Dönüşüm">{METRIC_INFO.conversions}</InfoHead>
+                    <InfoHead label="Dönüşüm maliyeti">{METRIC_INFO.costPerConversion}</InfoHead>
+                    <InfoHead label="ROAS">{METRIC_INFO.roas}</InfoHead>
+                    <InfoHead label="Bu ay / ay sonu tahmini">Ay başından dün akşama kadar harcanan tutar ve aynı hızla giderse ay sonunda ulaşacağı tutar.</InfoHead>
                     <th scope="col" className="py-2 pr-5 pl-3 text-left font-medium">Son güncelleme</th>
                   </tr>
                 </thead>
@@ -73,10 +80,16 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
             </div>
           </Card>
         </div>
+        )}>
+        <SpendOverview report={report} />
       </FilterFrame>
     </>
   );
 }
+
+const InfoHead = ({ label, children }: { label: string; children: ReactNode }) => (
+  <th scope="col" abbr={label} className="px-3 text-right font-medium"><span className="inline-flex items-center gap-1.5">{label}<Bilgi label={label}>{children}</Bilgi></span></th>
+);
 
 function CustomerRows({ c }: { c: OverviewCustomer }) {
   const name = (rows: number) => (

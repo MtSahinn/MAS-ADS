@@ -43,7 +43,7 @@ export type Filters = {
 
 const isoDate = z.string().regex(/^20\d{2}-\d{2}-\d{2}$/).refine((d) => { const ms = toMs(d); return Number.isFinite(ms) && toDate(ms) === d; });
 const preset = z.enum([...PRESETS, "ozel"]);
-const platform = z.enum(["google", "meta", "tiktok"]);
+const platform = z.enum(["google", "meta", "tiktok", "linkedin", "ai"]);
 const currency = z.string().regex(/^[A-Z]{3}$/);
 
 /** Geçersiz hiçbir parametre hata üretmez; güvenli varsayılana düşer. */
@@ -68,3 +68,6 @@ export function parseFilters(sp: SearchParams, today: string = todayInIstanbul()
   }
   return { preset: "ozel", range: { from: start, to }, notice, ...common };
 }
+
+/** Özet sayfasındaki işletme seçimi (?isletme=). Var olup olmadığına sorgu bakar. */
+export const parseBusiness = (sp: SearchParams): string | null => z.uuid().safeParse(sp.isletme).data ?? null;

@@ -1,5 +1,5 @@
 import "server-only";
-import { NL_GEO, NL_PROVINCE } from "@/lib/ads/regions";
+import { NL_GEO, NL_PROVINCE, TR_GEO } from "@/lib/ads/regions";
 import { and, asc, between, desc, eq, sql, type SQL } from "drizzle-orm";
 import type { DateRange } from "@/lib/contracts";
 import { getDb, t } from "@/lib/db";
@@ -74,8 +74,11 @@ export async function getCampaigns(s: Scope): Promise<CampaignRow[]> {
   return rows.map(withRatios);
 }
 
-/** Hollanda kayıtlarının üst birimleri. Diğer kodlarda boştur. */
+/** Hollanda ve Türkiye kayıtlarının üst birimleri. Diğer kodlarda boştur. */
 function placeOf(code: string): { parents: string[]; place: string | null } {
+  // İlçesi belirsiz kaydın da ili bilinir: "?TR-34:İstanbul (ilçesi belirsiz)"
+  const il = TR_GEO.districts.get(code)?.province ?? /^\?(TR-\d{2}):/.exec(code)?.[1];
+  if (il) return { parents: [il], place: TR_GEO.provinces.get(il) ?? null };
   const gemeente = NL_GEO.gemeenten.get(/^NL-\d{4}$/.test(code) ? NL_GEO.postcodes[code.slice(3)]?.[0] ?? "" : code);
   if (!gemeente) return { parents: [], place: null };
   const province = NL_PROVINCE.get(gemeente.province) ?? "";

@@ -10,7 +10,7 @@ const Shapes = memo(function Shapes({ shapes, fills, labels, selected, prefix, s
 }) {
   return shapes.map((l) => (
     <path key={l.code} id={`${prefix}-${l.code}`} data-code={l.code} role="option" aria-selected={l.code === selected} aria-label={labels.get(l.code) ?? `${l.name}: veri yok`}
-      d={l.path} fill={fills.get(l.code) ?? NO_DATA_FILL} stroke="#363c47" strokeWidth={stroke} vectorEffect="non-scaling-stroke" className="cursor-pointer" />
+      d={l.path} fill={fills.get(l.code) ?? NO_DATA_FILL} stroke="var(--harita-cizgi)" strokeWidth={stroke} vectorEffect="non-scaling-stroke" className="cursor-pointer" />
   ));
 });
 /** Etkileşimsiz çizimler: kapsam dışındaki komşular ve üst birim sınırları. */
@@ -89,9 +89,9 @@ export function MapCanvas({ viewBox, shapes, backdrop = NONE, borders = NONE, fo
         aria-activedescendant={selected ? `${prefix}-${selected}` : undefined} onPointerMove={onMove} onPointerLeave={() => onHover(null)}
         onClick={(e) => { const c = codeAt(e); if (c) onOpen(c); else onSelect(null); }} onKeyDown={onKey}>
         <g className="harita-kat" style={{ transform }}>
-          {backdrop.length > 0 && <Lines shapes={backdrop} fill="#13161d" stroke="#242932" width={0.6} />}
+          {backdrop.length > 0 && <Lines shapes={backdrop} fill="var(--harita-zemin)" stroke="var(--harita-zemin-cizgi)" width={0.6} />}
           <Shapes shapes={shapes} fills={fills} labels={labels} selected={selected} prefix={prefix} stroke={stroke} />
-          {borders.length > 0 && <Lines shapes={borders} fill="none" stroke="#7d8391" width={1} />}
+          {borders.length > 0 && <Lines shapes={borders} fill="none" stroke="var(--harita-sinir)" width={1} />}
           {outline(hovered, 1.5)}{outline(selected, 2.25)}
         </g>
       </svg>

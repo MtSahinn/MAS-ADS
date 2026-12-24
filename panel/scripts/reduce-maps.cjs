@@ -19,7 +19,7 @@ function emit(pts){ // relative ints computed from ROUNDED absolutes => no accum
  for(const q of pts.slice(1)){const x=R(q.x),y=R(q.y);const v=q.c?q.c.map((w,k)=>R(w)-(k%2?py:px)).concat(x-px,y-py):[x-px,y-py];const straight=!q.c;
   if(straight&&!v[0]&&!v[1])continue;const c=q.c?"c":"l";const s=f(v);o+=c===last?(s[0]==="-"?s:" "+s):c+s;last=c;px=x;py=y}
  return o+"z"}
-for(const[name,tol]of[["turkey",0],["world",0.09]]){const m=JSON.parse(fs.readFileSync(path.join(root,"src/lib/geo",name+".json"),"utf8"));let maxErr=0,dropped=0;
+for(const[name,tol]of[["world",0.09]]){const m=JSON.parse(fs.readFileSync(path.join(root,"src/lib/geo",name+".json"),"utf8"));let maxErr=0,dropped=0;
  const locs=m.locations.map(l=>{let subs=abs(l.path);if(tol){const A=subs.map(s=>area(s.pts));const mx=Math.max(...A);const kept=subs.filter((s,i)=>A[i]===mx||A[i]>=0.12);dropped+=subs.length-kept.length;
    subs=kept.map(s=>{let q=dp(s.pts,tol);if(q.length<4)q=s.pts;return{pts:q}})}
   let d=subs.map(s=>emit(s.pts)).join("");

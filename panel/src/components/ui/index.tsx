@@ -5,7 +5,7 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react
 const button = cva("basilir inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45", {
   variants: {
     variant: {
-      primary: "bg-ana text-ana-ustu hover:bg-ana-koyu",
+      primary: "border border-ana-kenar bg-ana-dolgu text-ana-ustu hover:bg-ana-dolgu-2",
       secondary: "border border-cizgi hover:border-soluk/60 hover:bg-yuzey-2",
       danger: "bg-hata text-zemin hover:bg-hata/85",
       quiet: "text-ana hover:bg-ana-acik",
@@ -26,7 +26,7 @@ export function Field({ label, hint, error, id, className, ...p }: InputHTMLAttr
   return (
     <div className={className}>
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium">{label}</label>
-      <input id={id} aria-invalid={!!error} aria-describedby={desc} className={clsx("h-11 w-full rounded-md border bg-zemin px-3 text-base", error ? "border-hata" : "border-cizgi hover:border-soluk/60")} {...p} />
+      <input id={id} aria-invalid={!!error} aria-describedby={desc} className={clsx("h-11 w-full rounded-md border bg-zemin px-3 text-base", error ? "border-hata" : "border-kenar hover:border-soluk")} {...p} />
       {error ? <p id={`${id}-hata`} className="mt-1 text-sm text-hata">{error}</p> : hint ? <p id={`${id}-ipucu`} className="mt-1 text-sm text-soluk">{hint}</p> : null}
     </div>
   );

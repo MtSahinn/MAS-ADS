@@ -1,6 +1,6 @@
 # Veriler çekilebilir mi? API erişim rehberi
 
-**Evet.** Google Ads, Meta Ads ve TikTok Ads'in üçü de resmi API ile hem veri okumaya hem kampanya yönetmeye izin verir. Kod tek başına yetmez: her platform uygulamanızı onaylamalıdır. Bu başvuruları yalnızca siz yapabilirsiniz.
+**Evet.** Google Ads, Meta Ads ve TikTok Ads resmi API ile hem veri okumaya hem kampanya yönetmeye izin verir. LinkedIn Ads ve ChatGPT Ads panelde yalnızca okunur. Kod tek başına yetmez: her platform uygulamanızı onaylamalıdır. Bu başvuruları yalnızca siz yapabilirsiniz.
 
 Bilgiler 24 Aralık 2026'da kontrol edildi.
 
@@ -11,7 +11,7 @@ Bilgiler 24 Aralık 2026'da kontrol edildi.
 | Kampanya, harcama, tıklama, dönüşüm | Evet                                    | Evet                                              | Evet                         |
 | Durdur / başlat, bütçe              | Evet                                    | Evet                                              | Evet                         |
 | Harita: ülke                        | Evet                                    | Evet                                              | Evet                         |
-| Harita: ilçe ve mahalle (posta kodu) | Evet, gerçek hesapla doğrulanacak | Hayır | Hayır |
+| Harita: ilçe ve mahalle (posta kodu) | Evet. Hollanda gerçek hesapla doğrulandı; Türkiye'de yalnızca ilçe | Hayır | Hayır |
 | Harita: il / bölge                  | Evet                                    | Evet, **bölgesel dönüşüm (web sitesi vb.) hariç** | Evet                         |
 | Kullandığımız sürüm                 | v26 (Kasım 2027'ye kadar)               | v27.0                                             | v1.3                         |
 | Onay                                | Google Cloud projesi için erişim düzeyi | App Review + işletme doğrulaması                  | Geliştirici uygulaması onayı |
@@ -40,7 +40,7 @@ Bilgiler 24 Aralık 2026'da kontrol edildi.
 2. developers.facebook.com'da uygulama açın, Marketing API ürününü ekleyin.
 3. Şirketiniz için **işletme doğrulamasını** tamamlayın.
 4. App Review'dan `ads_read` ve `ads_management` için Advanced Access isteyin. Meta, başkalarının reklam hesaplarını yöneten uygulamalardan bunu ister.
-5. Business Manager'da **sistem kullanıcısı** açıp token'ını panelde "Bağlantılar" sayfasına ekleyin.
+5. Business Manager'da **sistem kullanıcısı** açıp token'ını panelde "Bağlı hesaplar → Hesap bağla" sayfasına ekleyin.
 6. Son 15 günde en az 500 API çağrısı ve %15'in altında hata oranı sağlanınca "Full Access" isteyin. Varsayılan düzey canlı kullanım için uygun değildir.
 
 ## TikTok Ads
@@ -49,6 +49,24 @@ Bilgiler 24 Aralık 2026'da kontrol edildi.
 2. business-api.tiktok.com üzerinden geliştirici uygulaması oluşturun; raporlama ve kampanya yönetimi izinlerini seçin.
 3. Yönlendirme adresi: `<APP_URL>/api/oauth/tiktok/callback`
 4. Onay bir bağlayıcı üreticisinin belgesine göre 7 iş gününe kadar sürebilir. Resmi süreyi doğrulayamadık.
+
+## LinkedIn Ads
+
+- Şirket sayfasına bağlı bir uygulama ve **Advertising API** onayı gerekir. Token 60 gün geçerlidir.
+- İzinler: `r_ads`, `r_ads_reporting`. Kullandığımız sürüm: 202611.
+
+## ChatGPT Ads (AI Ads)
+
+- OpenAI'ın reklam API'si, Ads Manager'da oluşturulan bir anahtarla çalışır. Ek onay istemez, her anahtar tek hesaba aittir.
+- Google'ın AI Overviews ve AI Max yerleşimleri buraya girmez, Google Ads harcamasının içindedir.
+
+## Paylaşım metrikleri (Instagram ve Facebook)
+
+- Ek izinler: `pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `read_insights`, `instagram_basic`, `instagram_manage_insights`.
+- Uygulamada rolü olan kişilerin kendi hesapları için App Review gerekmez. Başka müşterilerin hesapları için gerekir.
+- TikTok'taki normal videolar: özel (herkese açık olmayan) uygulamalara onay verilmesi beklenmediği için eklenmedi.
+
+Adımlar: [06-HESAP-BAGLAMA.md](06-HESAP-BAGLAMA.md)
 
 ## Önerilen sıra
 

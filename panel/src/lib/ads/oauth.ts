@@ -2,32 +2,42 @@ import "server-only";
 import { and, eq, gt, lt } from "drizzle-orm";
 import { randomToken, sha256 } from "@/lib/crypto";
 import { getDb, t } from "@/lib/db";
-import type { Platform } from "@/lib/db/schema";
 import { APP_URL } from "@/lib/env";
 import { AdsApiError } from "./errors";
 import { GOOGLE_TOKEN_URL, googleError } from "./google";
 import { requestJson, withQuery, type HttpDeps } from "./http";
 import { META_GRAPH, META_VERSION, metaError } from "./meta";
 import { num, obj, str } from "./parse";
-import { PLATFORMS } from "./platforms";
 import type { Credential } from "./registry";
 import { TIKTOK_BASE, tiktokError } from "./tiktok";
 
 const STATE_MINUTES = 10;
-export const isPlatform = (v: string): v is Platform => (PLATFORMS as string[]).includes(v);
-export const redirectUri = (p: Platform) => `${APP_URL()}/api/oauth/${p}/callback`;
+/** LinkedIn ve ChatGPT Ads anahtarla bağlanır, OAuth akışları yoktur. */
+const OAUTH_PLATFORMS = ["google", "meta", "tiktok"] as const;
+export type OAuthPlatform = (typeof OAUTH_PLATFORMS)[number];
+export const isOAuthPlatform = (v: string): v is OAuthPlatform => (OAUTH_PLATFORMS as readonly string[]).includes(v);
+
+/** Paylaşım izinleri ayrı istenir: Meta uygulamasında ekli olmayan tek bir izin bile giriş penceresinin tamamını engeller. */
+export type OAuthPurpose = "reklam" | "paylasim";
+const ADS_SCOPES = ["ads_management", "ads_read", "business_management"];
+export const POST_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_read_user_content", "read_insights", "instagram_basic", "instagram_manage_insights"];
+const POSTS_PREFIX = "paylasim.";
+/** Amaç state'in parçasıdır; saklanan özet tamamını kapsadığından adreste değiştirilen amaç state'i geçersiz kılar. */
+export const purposeOf = (state: string | null): OAuthPurpose => (state?.startsWith(POSTS_PREFIX) ? "paylasim" : "reklam");
+
+export const redirectUri = (p: OAuthPlatform) => `${APP_URL()}/api/oauth/${p}/callback`;
 
 /** Ham state yalnızca tarayıcıya gider; veritabanında özeti durur. */
-export async function createState(platform: Platform, userId: string): Promise<string> {
+export async function createState(platform: OAuthPlatform, userId: string, purpose: OAuthPurpose = "reklam"): Promise<string> {
   const db = await getDb();
   await db.delete(t.oauthStates).where(lt(t.oauthStates.expiresAt, new Date()));
-  const state = randomToken();
+  const state = (purpose === "paylasim" ? POSTS_PREFIX : "") + randomToken();
   await db.insert(t.oauthStates).values({ stateHash: sha256(state), platform, userId, expiresAt: new Date(Date.now() + STATE_MINUTES * 60_000) });
   return state;
 }
 
 /** Tek kullanımlık: silme ve denetim aynı sorguda olduğu için iki istek aynı state'i kullanamaz. */
-export async function consumeState(platform: Platform, userId: string, state: string | null): Promise<boolean> {
+export async function consumeState(platform: OAuthPlatform, userId: string, state: string | null): Promise<boolean> {
   if (!state) return false;
   const db = await getDb();
   const rows = await db.delete(t.oauthStates).where(and(
@@ -36,7 +46,7 @@ export async function consumeState(platform: Platform, userId: string, state: st
   return rows.length === 1;
 }
 
-export function authorizeUrl(platform: Platform, state: string): string {
+export function authorizeUrl(platform: OAuthPlatform, state: string, purpose: OAuthPurpose = "reklam"): string {
   const redirect_uri = redirectUri(platform);
   if (platform === "google") {
     return withQuery("https://accounts.google.com/o/oauth2/v2/auth", {
@@ -46,14 +56,14 @@ export function authorizeUrl(platform: Platform, state: string): string {
   }
   if (platform === "meta") {
     return withQuery(`https://www.facebook.com/${META_VERSION}/dialog/oauth`, {
-      client_id: process.env.META_APP_ID, redirect_uri, response_type: "code", scope: "ads_management,ads_read,business_management", state,
+      client_id: process.env.META_APP_ID, redirect_uri, response_type: "code", scope: [...ADS_SCOPES, ...(purpose === "paylasim" ? POST_SCOPES : [])].join(","), state,
     });
   }
   // Doğrulanamadı (resmî sayfa okunamadı): adres ve parametre adları üçüncü taraf kılavuzlardan. Dönüşte kod "auth_code" adıyla gelir.
   return withQuery("https://business-api.tiktok.com/portal/auth", { app_id: process.env.TIKTOK_APP_ID, redirect_uri, state });
 }
 
-export async function exchangeCode(platform: Platform, code: string, deps: HttpDeps = {}): Promise<{ credential: Credential; expiresAt: Date | null }> {
+export async function exchangeCode(platform: OAuthPlatform, code: string, deps: HttpDeps = {}): Promise<{ credential: Credential; expiresAt: Date | null }> {
   const need = (v: unknown) => {
     const s = str(v);
     if (!s) throw new AdsApiError(platform, "unexpected");

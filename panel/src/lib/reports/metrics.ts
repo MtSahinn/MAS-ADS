@@ -26,6 +26,18 @@ export const change = (now: number | null, before: number | null): number | null
 
 export type MetricKey = "costMicros" | "impressions" | "clicks" | "ctr" | "cpc" | "conversions" | "costPerConversion" | "conversionValue" | "roas";
 export type MetricKind = "money" | "count" | "decimal" | "percent" | "times" | "value";
+/** Bilgi balonlarının metni: önce ne olduğu, sonra nasıl okunacağı. */
+export const METRIC_INFO: Record<MetricKey, string> = {
+  costMicros: "Seçilen dönemde reklamlara harcanan toplam tutar.",
+  impressions: "Reklamın ekranda kaç kez gösterildiği. Aynı kişi birden çok kez sayılabilir.",
+  clicks: "Reklama yapılan tıklama sayısı.",
+  ctr: "Reklamı görenlerin yüzde kaçı tıkladı? Tıklama ÷ gösterim. Yüksekse reklam ilgi çekiyor demektir.",
+  cpc: "Bir tıklama ortalama kaça geldi? Harcama ÷ tıklama. Düşük olması iyidir.",
+  conversions: "Reklamdan sonra yapılan değerli işlem: satın alma, form, arama veya mesaj. Neyin sayılacağını reklam hesabındaki ölçüm ayarı belirler.",
+  costPerConversion: "Bir dönüşüm ortalama kaça geldi? Harcama ÷ dönüşüm. Düşük olması iyidir.",
+  conversionValue: "Dönüşümlerin para karşılığı. Yalnızca reklam hesabında değer tanımlıysa görünür.",
+  roas: "Harcanan her 1 birim para kaç birim satış getirdi? Dönüşüm değeri ÷ harcama. 4x, 1 € harcamaya 4 € satış demektir.",
+};
 export const METRIC: Record<MetricKey, { label: string; kind: MetricKind; good: "up" | "down" | null }> = {
   costMicros: { label: "Harcama", kind: "money", good: null },
   impressions: { label: "Gösterim", kind: "count", good: null },

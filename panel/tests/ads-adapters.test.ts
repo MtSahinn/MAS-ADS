@@ -99,6 +99,35 @@ describe("Google", () => {
     await expect(dutch(error(403, "PERMISSION_DENIED")).adapter.fetchGeo("123", range)).rejects.toThrow();
   });
 
+  /** city: [konum no, gösterim][], district: aynı veya hata */
+  const turkish = (city: [string | null, number][], district: [string | null, number][] | Reply) => google((q) => {
+    const row = (seg: object, n: number) => ({ userLocationView: { countryCriterionId: "2792" }, segments: { date: "2026-12-01", ...seg }, metrics: { impressions: String(n), clicks: "1", costMicros: "10", conversions: 1 } });
+    const list = (field: string, rows: [string | null, number][]) => ({ body: [{ results: rows.map(([id, n]) => row(id ? { [field]: `geoTargetConstants/${id}` } : {}, n)) }] });
+    if (q.includes("FROM geo_target_constant")) {
+      return { body: [{ results: [["2792", "Turkiye", "Turkiye"], ["21069", "Istanbul", "Istanbul,Turkiye"], ["1012782", "Istanbul", "Istanbul,Istanbul,Turkiye"], ["9198585", "Kadikoy", "Kadikoy,Istanbul,Turkiye"], ["9999999", "Sile", "Sile,Sile,Istanbul,Turkiye"]]
+        .map(([id, name, canonicalName]) => ({ geoTargetConstant: { id, name, canonicalName, countryCode: "TR" } })) }] };
+    }
+    if (q.includes("geo_target_city")) return list("geoTargetCity", city);
+    if (q.includes("geo_target_district")) return Array.isArray(district) ? list("geoTargetDistrict", district) : district;
+    if (q.includes("geo_target_postal_code")) return { body: [] };
+    if (q.includes("geo_target_province")) return list("geoTargetProvince", [["21069", 100]]);
+    return { body: [{ results: [row({}, 100)] }] };
+  });
+  const cityRows = async (g: ReturnType<typeof turkish>) => (await g.adapter.fetchGeo("123", range)).filter((r) => r.level === "city").map((r) => [r.code, r.impressions]);
+  const lost = "?TR-34:İstanbul (ilçesi belirsiz)";
+  test("Türkiye: city ve district toplanmaz, ilçeye daha çok yerleştiren alan seçilir", async () => {
+    expect(await cityRows(turkish([["1012782", 100]], [["9198585", 40], ["9999999", 20], [null, 40]]))).toEqual([["TR-34-kadikoy", 40], ["TR-34-sile", 20], ["?TR:Bilinmeyen", 40]]);
+    expect(await cityRows(turkish([["9198585", 70], ["1012782", 30]], [["9198585", 40], [null, 60]]))).toEqual([["TR-34-kadikoy", 70], [lost, 30]]);
+    expect(await cityRows(turkish([["1012782", 100]], [[null, 100]]))).toEqual([[lost, 100]]);
+  });
+  test("Türkiye: district alanı reddedilirse city kullanılır; Hollanda'da district hiç sorulmaz", async () => {
+    const rejected: Reply = { status: 400, body: [{ error: { code: 400, status: "INVALID_ARGUMENT", message: "x" } }] };
+    expect(await cityRows(turkish([["1012782", 100]], rejected))).toEqual([[lost, 100]]);
+    const nl = dutch(cities);
+    await nl.adapter.fetchGeo("123", range);
+    expect(nl.api().some((c) => c.body.includes("geo_target_district"))).toBe(false);
+  });
+
   test("durum ve bütçe değişikliği doğru kaynağa gider", async () => {
     const g = google((q) => (q ? { body: [{ results: [{ campaign: { id: "77", status: "ENABLED" }, campaignBudget: { id: "9", amountMicros: "1", period: "DAILY" } }] }] } : { body: { results: [{}] } }));
     await g.adapter.setCampaignStatus("123", "77", "paused");

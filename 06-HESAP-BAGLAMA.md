@@ -1,6 +1,6 @@
-# Google Ads ve Meta Ads hesaplarını bağlama
+# Hesapları bağlama
 
-Bu rehber **kendi reklam hesaplarınızı, bilgisayarınızda çalışan panele** bağlamak içindir. Google'dan başlayın.
+Bu rehber **kendi reklam hesaplarınızı, bilgisayarınızda çalışan panele** bağlamak içindir. Google Ads ve Meta Ads'i bağladıysanız doğrudan [3. bölüme](#3-instagram-ve-facebook-paylaşımları) geçin.
 
 Son kontrol: 24 Aralık 2026. Menü adları değişebilir; ekranda farklı bir şey görürseniz bana ekran görüntüsü atın. Görüntüde gizli anahtar veya token görünmesin.
 
@@ -93,7 +93,7 @@ Onay çoğunlukla otomatiktir. Sayfa kendiliğinden yenilenmez, siz yenileyin. E
    `GOOGLE_LOGIN_CUSTOMER_ID` boş kalsın. Yalnızca reklam hesabınıza bir MCC üzerinden erişiyorsanız MCC numarasını tiresiz yazın.
 
 3. Paneli `Ctrl + C` ile durdurup `npm run dev` ile yeniden açın.
-4. **Bağlantılar → Google Ads → Bağlan** deyin ve izin verin.
+4. **Bağlı hesaplar → Hesap bağla → Google Ads → Bağlan** deyin ve izin verin.
    "Google bu uygulamayı doğrulamadı" uyarısı çıkabilir. Uygulama size ait olduğu için **Advanced** (Gelişmiş) seçeneğinden devam edebilirsiniz.
 5. **Kayıtlı bağlantılar** altında **Hesapları listele** deyin, hesabınızın yanında şirketinizi seçip **Müşteriye ata** deyin.
 
@@ -136,8 +136,53 @@ Meta'nın kendi belgeleri bu ekranları adım adım anlatmıyor. Aşağıdaki me
    META_APP_SECRET=...
    ```
 
-2. **Bağlantılar** sayfasının altındaki **Meta sistem kullanıcısı token'ı** bölümüne bir ad ve token'ı girin, **Doğrula ve kaydet** deyin.
+2. **Bağlı hesaplar → Hesap bağla** sayfasındaki token formunda **Meta Ads (sistem kullanıcısı)** seçin, bir ad ve token'ı girin, **Doğrula ve kaydet** deyin.
 3. **Hesapları listele → Müşteriye ata**.
+
+---
+
+## 3. Instagram ve Facebook paylaşımları
+
+Reklam bağlantısı paylaşımları okuyamaz, ek izin gerekir. Uygulamada rolü olan biri (siz) için App Review gerekmez.
+
+**Önce kontrol edin:** Instagram hesabınız işletme veya içerik üretici hesabı olmalı ve bir Facebook sayfasına bağlı olmalı.
+
+1. [developers.facebook.com/apps](https://developers.facebook.com/apps/) adresinde uygulamanızı açın.
+2. **Use cases → Add use cases** ile şu ikisini ekleyin:
+   - **Manage everything on your Page**
+   - **Manage messaging & content on Instagram**
+3. Uygulamanın giriş ayarlarında (**Facebook Login → Settings**) yönlendirme adresi istenirse şunu yazın:
+
+   ```text
+   http://localhost:3100/api/oauth/meta/callback
+   ```
+
+4. Panelde **Paylaşımlar** sayfasını açıp **Paylaşımları bağla** deyin. Facebook penceresinde sayfanızı ve Instagram hesabınızı seçip onaylayın.
+5. Listeden hesabı bir müşteriye atayın. Paylaşımlar resimleriyle birkaç dakikada gelir.
+
+Facebook penceresi izin hatası verirse 2. adımdaki kullanım alanlarından biri eksiktir. Bu bağlantı yaklaşık 60 günde bir yenilenmek ister.
+
+---
+
+## 4. LinkedIn Ads
+
+LinkedIn'in uygulamanızı onaylaması gerekir.
+
+1. [linkedin.com/developers/apps](https://www.linkedin.com/developers/apps) adresinde, şirket sayfanıza bağlı bir uygulama açın.
+2. **Products** sekmesinden **Advertising API** ürününe başvurun ve onayı bekleyin.
+3. Onaydan sonra uygulamanın token üreticisinde `r_ads` ve `r_ads_reporting` izinleriyle token oluşturun.
+4. Panelde **Bağlı hesaplar → Hesap bağla → LinkedIn Ads → Token ile bağla**.
+
+Token 60 gün geçerlidir, sonra yenisini eklemeniz gerekir.
+
+---
+
+## 5. ChatGPT Ads (panelde "AI Ads")
+
+1. ChatGPT Ads Manager'da **Settings** sayfasından API anahtarı oluşturun.
+2. Panelde **Bağlı hesaplar → Hesap bağla → AI Ads → Anahtarla bağla**.
+
+Her anahtar tek bir reklam hesabına aittir. ChatGPT'de reklam vermiyorsanız bu bölümü atlayın.
 
 ---
 
@@ -151,6 +196,7 @@ Meta'nın kendi belgeleri bu ekranları adım adım anlatmıyor. Aşağıdaki me
 | Google bağlantısı bir hafta sonra koptu | Uygulama "Testing" durumunda kalmış (Adım 2, madde 4) |
 | Hesap listesi boş (Google) | Yanlış Google hesabıyla izin verilmiş veya hesaba MCC üzerinden erişiyorsunuz |
 | Hesap listesi boş (Meta) | Reklam hesabı sistem kullanıcısına atanmamış |
+| Paylaşımlarda izlenme veya erişim "—" | Meta bu sayıyı vermedi. 100'den az beğenili Facebook sayfalarında olur |
 
 ## Bitince bana yazın
 

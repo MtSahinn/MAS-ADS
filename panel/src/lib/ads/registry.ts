@@ -4,22 +4,28 @@ import type { AdPlatformAdapter } from "@/lib/contracts";
 import { decryptJson, encryptJson } from "@/lib/crypto";
 import { getDb, t } from "@/lib/db";
 import type { Platform } from "@/lib/db/schema";
+import { createChatgptAdapter } from "./chatgpt";
 import { createDemoAdapter } from "./demo";
 import { AdsApiError } from "./errors";
 import { createGoogleAdapter } from "./google";
+import { createLinkedinAdapter } from "./linkedin";
 import { createMetaAdapter } from "./meta";
 import { createTiktokAdapter } from "./tiktok";
 
 export type GoogleCredential = { refreshToken: string };
 export type MetaCredential = { accessToken: string; kind: "user" | "system" };
 export type TiktokCredential = { accessToken: string };
-export type Credential = GoogleCredential | MetaCredential | TiktokCredential;
+/** LinkedIn erişim token'ı veya ChatGPT Ads API anahtarı. */
+export type TokenCredential = { accessToken: string };
+export type Credential = GoogleCredential | MetaCredential | TiktokCredential | TokenCredential;
 
-/** OAuth bağlantısı için zorunlu ortam değişkenleri. */
+/** Bağlantı için zorunlu ortam değişkenleri. LinkedIn ve ChatGPT Ads token'ı panelden girilir, uygulama ayarı istemez. */
 export const REQUIRED_ENV: Record<Platform, string[]> = {
   google: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ENCRYPTION_KEY"],
   meta: ["META_APP_ID", "META_APP_SECRET", "ENCRYPTION_KEY"],
   tiktok: ["TIKTOK_APP_ID", "TIKTOK_APP_SECRET", "ENCRYPTION_KEY"],
+  linkedin: ["ENCRYPTION_KEY"],
+  ai: ["ENCRYPTION_KEY"],
 };
 export const missingEnv = (platform: Platform) => REQUIRED_ENV[platform].filter((k) => !process.env[k]);
 
@@ -36,6 +42,8 @@ export function adapterFor(platform: Platform, credential: Credential): AdPlatfo
     });
   }
   if (platform === "meta") return createMetaAdapter({ accessToken: (credential as MetaCredential).accessToken, appSecret: process.env.META_APP_SECRET || null });
+  if (platform === "linkedin") return createLinkedinAdapter({ accessToken: (credential as TokenCredential).accessToken });
+  if (platform === "ai") return createChatgptAdapter({ apiKey: (credential as TokenCredential).accessToken });
   return createTiktokAdapter({ accessToken: (credential as TiktokCredential).accessToken, appId: env("TIKTOK_APP_ID"), appSecret: env("TIKTOK_APP_SECRET") });
 }
 

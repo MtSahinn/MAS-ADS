@@ -1,7 +1,7 @@
-/** Sıralı renk ölçeği: marka altını, koyu zeminde az → çok = koyu → açık. dataviz doğrulayıcısından (--ordinal, #101319) geçti. */
-export const RAMP = ["#5a4a27", "#846a35", "#af8a42", "#d6af5b", "#f3dda6"] as const;
-export const ZERO_FILL = "#2b2f37";
-export const NO_DATA_FILL = "#181c24";
+/** Sıralı renk ölçeği: az → çok. Değerler temaya göre globals.css içindedir (gece koyudan açığa, gündüz açıktan koyuya). */
+export const RAMP = ["var(--harita-1)", "var(--harita-2)", "var(--harita-3)", "var(--harita-4)", "var(--harita-5)"] as const;
+export const ZERO_FILL = "var(--harita-sifir)";
+export const NO_DATA_FILL = "var(--harita-bos)";
 
 export type ScaleClass = { color: string; min: number; max: number; count: number };
 export type Scale = { classes: ScaleClass[]; hasZero: boolean; colorOf: (v: number | null) => string | null };

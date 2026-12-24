@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { Suspense } from "react";
-import { Badge, buttonClass, Card, Field, Notice, PageHeader } from "@/components/ui";
+import { Badge, buttonClass, Card, Notice, PageHeader } from "@/components/ui";
 import { errorText } from "@/lib/ads/errors";
 import { PLATFORM_LABEL, PLATFORMS } from "@/lib/ads/platforms";
 import { adapterForCredential, missingEnv, noteCredentialResult } from "@/lib/ads/registry";
@@ -12,7 +12,9 @@ import type { RemoteAccount } from "@/lib/contracts";
 import { LIVE_WRITES_ENABLED } from "@/lib/env";
 import { Select } from "@/components/ui/select";
 import { ActionForm } from "./action-form";
-import { addDemoAccount, addMetaSystemToken, deleteConnection, linkAccount, syncNow, unlinkAccount } from "./actions";
+import { addDemoAccount, deleteConnection, linkAccount, syncNow, unlinkAccount } from "./actions";
+import { TokenForm } from "./token-form";
+import { isTokenPlatform } from "./token-platforms";
 
 export const metadata: Metadata = { title: "Bağlantılar" };
 export const dynamic = "force-dynamic";
@@ -49,17 +51,21 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
   const error = typeof q.hata === "string" ? ERRORS[q.hata] : undefined;
   const open = credentials.find((c) => c.id === q.baglanti);
   const now = new Date();
+  const tokenFor = isTokenPlatform(q.ekle) ? q.ekle : "linkedin";
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Bağlantılar" description="Reklam platformlarını bağlayın ve hesapları müşterilere atayın." />
+      <div>
+        <p className="mb-3 text-sm"><Link href="/admin/hesaplar" className="text-ana hover:underline"><span aria-hidden="true">← </span>Bağlı hesaplar</Link></p>
+        <PageHeader title="Bağlantılar" description="Reklam platformlarını bağlayın ve hesapları müşterilere atayın." />
+      </div>
       {error && <Notice tone="bad">{error}</Notice>}
       {q.tamam === "baglandi" && <Notice tone="good">Bağlantı kuruldu. Aşağıdan hesapları müşterilere atayabilirsiniz.</Notice>}
       {LIVE_WRITES_ENABLED()
         ? <Notice tone="warn"><strong>Canlı değişiklikler açık.</strong> Panelde yapılan durdurma, başlatma ve bütçe değişiklikleri gerçek reklam hesaplarına uygulanır.</Notice>
         : <Notice><strong>Canlı değişiklikler kilitli.</strong> Gerçek hesapların verileri çekilir ancak panelden hiçbir değişiklik gönderilmez. Açmak için sunucuda LIVE_WRITES_ENABLED=true ayarlayın.</Notice>}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {PLATFORMS.map((p) => {
           const missing = missingEnv(p);
           const mine = credentials.filter((c) => c.platform === p);
@@ -68,10 +74,13 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
             <Card key={p} title={PLATFORM_LABEL[p]} action={mine.length === 0 ? <Badge>Bağlı değil</Badge> : bad ? <Badge tone="bad">Sorun var</Badge> : <Badge tone="good">Bağlı</Badge>}>
               {missing.length > 0 ? (
                 <p className="text-sm text-soluk">Bağlamak için şu ortam değişkenleri eksik: <span className="font-medium break-words text-murekkep">{missing.join(", ")}</span></p>
+              ) : p === "linkedin" || p === "ai" ? (
+                <Link href={`/admin/baglantilar?ekle=${p}#token`} className={buttonClass(mine.length ? "secondary" : "primary")}>{mine.length ? "Yenisini ekle" : p === "ai" ? "Anahtarla bağla" : "Token ile bağla"}</Link>
               ) : (
                 // API adresi: ön yükleme yapılmasın diye Link değil düz bağlantı.
                 <a href={`/api/oauth/${p}/start`} className={buttonClass(mine.length ? "secondary" : "primary")}>{mine.length ? "Yeni bağlantı ekle" : "Bağlan"}</a>
               )}
+              {p === "ai" && <p className="mt-3 text-sm text-soluk">ChatGPT reklamları. Google&apos;ın yapay zekâ yerleşimleri (AI Overviews, AI Max) burada değil, Google Ads tutarının içindedir.</p>}
               {p === "google" && !process.env.GOOGLE_LOGIN_CUSTOMER_ID && <p className="mt-3 text-sm text-soluk">Kendi hesabınız için bu yeterli. Hesaplarınız bir yönetici (MCC) hesabının altındaysa GOOGLE_LOGIN_CUSTOMER_ID de ayarlayın.</p>}
             </Card>
           );
@@ -92,7 +101,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
                   <div className="flex flex-wrap items-start gap-2">
                     <Link href={`/admin/baglantilar?baglanti=${c.id}`} prefetch={false} className={buttonClass("secondary")}>Hesapları listele</Link>
                     <ActionForm action={deleteConnection} submit="Sil" pendingText="Siliniyor…" variant="ghost"
-                      confirm={{ text: "Bu bağlantıyı kullanan hesaplar yeniden bağlanana kadar güncellenmez. Geçmiş veriler kalır.", yes: "Bağlantıyı sil" }}>
+                      confirm={{ text: "Bu bağlantıyı kullanan reklam hesapları ve paylaşımlar yeniden bağlanana kadar güncellenmez. Geçmiş veriler kalır.", yes: "Bağlantıyı sil" }}>
                       <input type="hidden" name="id" value={c.id} />
                     </ActionForm>
                   </div>
@@ -152,12 +161,8 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
             </ActionForm>
           )}
         </Card>
-        <Card title="Meta sistem kullanıcısı token'ı">
-          <p className="mb-4 text-sm text-soluk">Ajanslar için önerilen yöntem. Business Manager&apos;da oluşturulan süresiz sistem kullanıcısı token&apos;ı, kişisel girişin aksine yaklaşık 60 günde bir yenilenmez. Token, META_APP_ID ile aynı uygulamaya ait olmalıdır.</p>
-          <ActionForm action={addMetaSystemToken} submit="Doğrula ve kaydet" pendingText="Doğrulanıyor…" className="space-y-4">
-            <Field id="meta-ad" name="label" label="Bağlantı adı" placeholder="Ajans Business Manager" required maxLength={80} />
-            <Field id="meta-token" name="token" label="Erişim token'ı" type="password" autoComplete="off" required hint="Şifreli saklanır ve bir daha gösterilmez." />
-          </ActionForm>
+        <Card title="Token veya anahtarla bağla">
+          <div id="token" className="scroll-mt-4"><TokenForm key={tokenFor} initial={tokenFor} /></div>
         </Card>
       </div>
     </div>

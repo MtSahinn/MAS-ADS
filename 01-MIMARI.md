@@ -1,6 +1,6 @@
 # Mimari
 
-Google Ads, Meta Ads ve TikTok Ads hesaplarını tek yerden yöneten, müşterilere kendi verilerini gösteren panel.
+Google, Meta, TikTok, LinkedIn ve ChatGPT reklam hesaplarını tek yerde toplayan, Instagram ve Facebook paylaşımlarının sayılarını gösteren panel. Müşteri yalnızca kendi verisini görür.
 
 ## Genel yapı
 
@@ -17,6 +17,10 @@ flowchart LR
   S --> G[Google Ads API]
   S --> F[Meta Marketing API]
   S --> T[TikTok Business API]
+  S --> L[LinkedIn ve ChatGPT Ads<br/>yalnızca okuma]
+  O[Paylaşım servisi] --> F
+  O --> DB
+  C --> O
   C[Zamanlanmış görev] --> S
   K --> E[E-posta / SMTP]
 ```
@@ -32,7 +36,7 @@ Panel sayfaları platformlara doğrudan gitmez. Veriler zamanlanmış görevle v
 | Oturum          | Veritabanında tutulan oturum, httpOnly çerez | Bir müşterinin erişimi anında kesilebilir                                       |
 | Şifre           | scrypt (Node yerleşik)                       | Ek bağımlılık yok                                                               |
 | API anahtarları | AES-256-GCM ile şifreli                      | Veritabanı sızsa da token'lar okunamaz                                          |
-| Harita          | SVG: Hollanda (12 il, 342 ilçe, 4 haneli posta kodları), Türkiye 81 il, dünya ülkeleri | Harici harita servisi ve API ücreti yok |
+| Harita          | SVG: Hollanda (12 il, 342 ilçe, 4 haneli posta kodları), Türkiye (81 il, 973 ilçe), dünya ülkeleri | Harici harita servisi ve API ücreti yok |
 | Arayüz bileşenleri | Base UI, Sonner, CVA + clsx, Recharts | Ayrıntı aşağıda: Arayüz |
 
 ## Roller ve yetki
@@ -55,6 +59,16 @@ Yetki her sunucu işleminde yeniden denetlenir; düğmeyi gizlemek yetki sayılm
 - `null` dönüşüm "platform vermiyor" demektir, 0 değildir. Ekranda "—" gösterilir.
 - Bölge kodları ISO 3166-2'dir (TR-34 = İstanbul). Eşleşmeyen bölge atılmaz, "Eşleşmeyen" altında listelenir.
 - Ortak (paylaşılan) bütçeler ve reklam seti düzeyindeki bütçeler panelden değiştirilemez.
+
+## Yeni tablolar
+
+| Tablo | İçerik |
+|---|---|
+| `keyword_metrics` | Google arama kelimelerinin günlük harcaması ve tıklaması |
+| `social_accounts` | Bir müşteriye bağlı Instagram profili veya Facebook sayfası |
+| `social_posts` | Paylaşım metni, bağlantısı, küçük resmi ve yayından bugüne toplam sayıları |
+
+Küçük resimler veritabanında durur, çünkü ağların resim adresleri birkaç günde geçersiz olur. `/api/gorsel/<id>` resmi yalnızca o müşteriyi görmeye yetkili kişiye verir.
 
 ## Alt agent iş bölümü
 
@@ -87,7 +101,19 @@ flowchart TD
 3. Yeni paket veya şema değişikliği gerekirse agent bunu yapmaz, raporunda ister.
 4. Paralel aşamada agentlar tip denetimi ve kendi testlerini çalıştırır; uygulamayı derlemek ve açmak koordinatöre aittir.
 5. Agent 4 kodu yazan agentlardan biri olamaz.
-6. İleride yeni bir platform (ör. LinkedIn Ads) için Agent 2'nin alanında tek bir adaptör dosyası eklemek yeterlidir.
+6. Yeni bir reklam platformu, `src/lib/ads` altında bir adaptör dosyası ve `registry.ts` içinde bir kayıtla eklenir.
+
+### 24 Aralık 2026 turu
+
+Aynı kurallarla beş agent paralel çalıştı. Koordinatör şemayı, sözleşmeyi, anahtar kelime çekimini ve "i" balonunu hazırladı, sonra birleştirip denedi.
+
+| Agent | İş | Alanı |
+|---|---|---|
+| Tema | Gündüz / gece modu, renkler | `globals.css`, `src/components/ui`, `src/lib/theme.ts` |
+| Özet | Donut, tarih, işletmeler, kutular | `src/lib/reports/spend.ts`, `src/components/panel/spend-*` |
+| Harita | Türkiye ilçeleri, açılış düzeyi | `src/lib/geo`, `public/maps`, `geo-map.tsx` |
+| Paylaşımlar | Instagram ve Facebook metrikleri | `src/lib/social`, `paylasimlar` sayfaları |
+| Hesaplar | LinkedIn, ChatGPT Ads, Bağlı hesaplar | `src/lib/ads`, `hesaplar` ve `baglantilar` sayfaları |
 
 ## Konum verisi
 
@@ -95,29 +121,38 @@ flowchart TD
 |---|---|---|
 | `country` | `NL` | Google, Meta, TikTok |
 | `region` (il) | `NL-ZH`, `TR-34` | Google, Meta, TikTok |
-| `city` (ilçe) | Hollanda belediye kodu, `GM0599` | Yalnızca Google: `geo_target_city` |
-| `postal` (mahalle) | `NL-3011` | Yalnızca Google: `geo_target_postal_code` |
+| `city` (ilçe) | Hollanda belediye kodu `GM0599`, Türkiye ilçesi `TR-34-kadikoy` | Yalnızca Google: `geo_target_city`, Türkiye'de ayrıca `geo_target_district` |
+| `postal` (mahalle, yalnızca Hollanda) | `NL-3011` | Yalnızca Google: `geo_target_postal_code` |
 
 - Her düzey ayrı sorgudur ve ayrı saklanır; düzeyler birbirine eklenmez.
 - Yeri bilinmeyen kayıt atılmaz: `?NL:Bilinmeyen`. Google ilçe veya posta kodu sorgusunu reddederse il ve ülke verisi yine kaydedilir.
-- Sınırlar CBS, Kadaster ve PDOK'tan (CC BY 4.0). Belediyeler 2026, mahalle adları 2025, posta kodları 2024 tarihli.
-- Haritaları yeniden üretmek için `panel/scripts/build-nl-maps.mjs`. Çıktılar `public/maps/nl.json`, `public/maps/nl-pc4/` ve `src/lib/geo/nl.json`.
+- Türkiye'de şehir ve ilçe sorgusu aynı gösterimleri iki kez sayabileceği için toplanmaz; daha çok gösterimi ilçeye yerleştiren kullanılır.
+- Açılış düzeyi `src/lib/geo/start.ts` içinde: iller. Bütün tıklamalar tek ildense o ilin ilçeleri.
+- Türkiye sınırları: © OpenStreetMap katkıcıları (ODbL 1.0), geoBoundaries. Yeniden üretmek için `panel/scripts/build-tr-maps.mjs`.
+- Hollanda sınırları CBS, Kadaster ve PDOK'tan (CC BY 4.0). Belediyeler 2026, mahalle adları 2025, posta kodları 2024 tarihli.
+- Hollanda haritasını yeniden üretmek için `panel/scripts/build-nl-maps.mjs`. Çıktılar `public/maps/nl.json`, `public/maps/nl-pc4/` ve `src/lib/geo/nl.json`.
 
 ## Arayüz
 
 Renkler Digitalization Solutions sitesinden alındı ve `src/app/globals.css` içinde tanımlı.
 
-| Renk | Kod | Kullanım |
-|---|---|---|
-| Zemin | `#090B0F` | Sayfa |
-| Yüzey | `#101319`, `#191D25` | Bölümler, açılır kutular |
-| Metin | `#F4F1EA` | Ana metin |
-| İkincil metin | `#A6A9B2` | Açıklama, etiket |
-| Çizgi | `#262A32` | Ayraçlar |
-| Altın | `#D6AF5B` | Ana düğme, seçim, asıl veri |
-| Açık altın | `#F0D496` | Üzerine gelme, vurgu |
-| Harita (az → çok) | `#5A4A27` `#846A35` `#AF8A42` `#D6AF5B` `#F3DDA6` | Değer yoğunluğu |
-| Platformlar | Google `#4F86E8`, Meta `#C97A2E`, TikTok `#B9559B` | Yalnızca platform ayrımı |
+Gece modu varsayılandır. Seçim `tema` çerezinde durur, sunucu sayfayı doğrudan o renklerle gönderir; açılışta renk değişmez.
+
+| Renk | Gece | Gündüz | Kullanım |
+|---|---|---|---|
+| Zemin | `#162038` | `#F3F2EC` | Sayfa. Üstte mavi, altta sarı tonu |
+| Yüzey | `#212E4D` | `#FFFFFF` | Bölümler |
+| Metin | `#F4F1EA` | `#101B30` | Ana metin |
+| İkincil metin | `#B6BECF` | `#515A6B` | Açıklama, etiket |
+| Altın metin | `#D6AF5B` | `#7D5A12` | Bağlantı, seçim |
+| Altın düğme | `#D6AF5B` | `#D6AF5B` | Ana düğme |
+| Google | `#297DCB` | `#3863AD` | Platform ayrımı |
+| Meta | `#D98748` | `#CF7943` | Platform ayrımı |
+| TikTok | `#B65D8C` | `#99416C` | Platform ayrımı |
+| LinkedIn | `#3FB2A6` | `#179586` | Platform ayrımı |
+| AI Ads | `#A588F6` | `#9987DE` | Platform ayrımı |
+
+Harita beş altın tonu kullanır. Değer arttıkça gece modunda açılır, gündüz modunda koyulaşır.
 
 Başlıklar Bricolage Grotesque, metin DM Sans. Harita ve platform renkleri renk körlüğü ve karşıtlık denetiminden geçti.
 

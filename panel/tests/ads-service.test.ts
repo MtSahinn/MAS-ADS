@@ -245,7 +245,7 @@ test("cron: yetki, tanımsız anahtar ve çakışan çalışma", async () => {
   expect((await call()).status).toBe(401);
   expect((await call("Bearer yanlis")).status).toBe(401);
   const ok = await call("Bearer cron-gizli");
-  expect([ok.status, await ok.json()]).toEqual([200, { ok: 0, failed: 0 }]);
+  expect([ok.status, await ok.json()]).toEqual([200, { ok: 0, failed: 0, social: { ok: 0, failed: 0 } }]);
   await withLock("cron-sync", 60_000, async () => { expect((await call("Bearer cron-gizli")).status).toBe(409); });
   expect((await call("Bearer cron-gizli")).status).toBe(200);
   await db.insert(t.rateLimits).values({ key: "lock:cron-sync", count: 1, resetAt: new Date(0) });

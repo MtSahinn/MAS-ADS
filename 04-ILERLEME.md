@@ -4,26 +4,33 @@ Son güncelleme: 24 Aralık 2026
 
 ## Durum
 
-Panel bilgisayarınızda **demo verilerle** çalışıyor. Hollanda haritası ve yeni tasarım eklendi. Gerçek reklam hesaplarına henüz bağlı değil, yayında değil. Şimdilik yalnızca siz kullanacaksınız.
+Panel bilgisayarınızda çalışıyor, yayında değil. **Google Ads ve Meta Ads hesaplarınız bağlı.** Google verisi geliyor; Meta hesabında henüz reklam verisi yok. Şimdilik yalnızca siz kullanıyorsunuz.
 
 | İş                                                   | Durum                                                                            |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------- |
 | ID + şifre girişi, roller, maille şifre sıfırlama    | Bitti, tarayıcıda denendi. Gerçek SMTP ile denenmedi                             |
 | Müşteri yönetimi                                     | Bitti, tarayıcıda denendi                                                        |
-| Müşteri paneli, grafikler, Türkiye ve dünya haritası | Bitti, müşteri paneli telefon genişliğinde de denendi                            |
-| Hollanda haritası: il, ilçe, mahalle | Bitti, demo veriyle tarayıcıda denendi. **Gerçek Google verisiyle denenmedi** |
-| Digitalization Solutions paletiyle yeni arayüz | Bitti, masaüstünde bütün ana ekranlar, telefon genişliğinde müşteri raporu denendi |
+| Özet: donut grafik, tarih ve işletme seçimi, platform kutuları | Bitti, tarayıcıda denendi. Toplamlar gerçek verinizin kopyasında da kontrol edildi |
+| Gündüz / gece modu, daha açık mavi-sarı arka plan | Bitti, iki modda ve telefon genişliğinde denendi |
+| Metriklerin yanında "i" açıklama balonu | Bitti, tarayıcıda denendi |
+| Bağlı hesaplar sayfası (üst menüde) | Bitti, yönetici ve müşteri girişiyle denendi |
+| Paylaşımlar: Instagram ve Facebook, küçük resimle | Demo hesapla denendi. **Gerçek hesap için ek Meta izni gerekiyor** |
+| Hollanda haritası: il, ilçe, mahalle | Bitti. Gerçek Google hesabınızdan 75 ilçe ve 79 posta kodu geldi, hepsi haritada yerini buldu |
+| Türkiye haritası: 81 il, 973 ilçe | Bitti, demo veriyle denendi. **Türkiye'den gerçek Google verisiyle denenmedi** |
 | Kampanya durdurma / başlatma, bütçe                  | Bütçe demo veriyle tarayıcıda denendi; durdurma ve başlatma testlerle doğrulandı |
-| Google, Meta, TikTok bağlantıları                    | Kod yazıldı, **gerçek hesapla denenmedi**                                        |
-| Bağımsız test ve güvenlik incelemesi                 | Bitti, bulunan hatalar düzeltildi                                                |
+| Google ve Meta bağlantısı | Gerçek hesapla çalışıyor |
+| TikTok, LinkedIn, ChatGPT Ads (AI Ads) bağlantısı | Kod yazıldı, **gerçek hesapla denenmedi** |
+| Bağımsız test ve güvenlik incelemesi | İlk sürümde yapıldı. Bu sürümün yeni parçaları için tekrarlanmadı |
 
-Son kontrol: 169 test geçti, derleme başarılı. Canlı mod ilk sürümde PostgreSQL ile denenmişti, bu sürümde yeniden denenmedi. Paket taraması 4 orta düzey uyarı veriyor. Hepsi yalnızca geliştirmede kullanılan `drizzle-kit` aracından geliyor, canlıya çıkmadan önce tekrar bakılacak.
+Son kontrol: 272 test geçti, derleme başarılı. Canlı mod ilk sürümde PostgreSQL ile denenmişti, bu sürümde yeniden denenmedi. Paket taraması 4 orta düzey uyarı veriyor. Hepsi yalnızca geliştirmede kullanılan `drizzle-kit` aracından geliyor, canlıya çıkmadan önce tekrar bakılacak.
 
 ## Sizi bekleyen adımlar
 
 - [ ] Paneli açıp deneyin: [05-KURULUM.md](05-KURULUM.md)
 - [ ] Aşağıdaki kararları gözden geçirin
-- [ ] Google Ads ve Meta hesabını bağlayın: [06-HESAP-BAGLAMA.md](06-HESAP-BAGLAMA.md)
+- [x] Google Ads ve Meta hesabını bağlayın
+- [ ] Paylaşımlarınız için ek Meta iznini verin: [06-HESAP-BAGLAMA.md, bölüm 3](06-HESAP-BAGLAMA.md#3-instagram-ve-facebook-paylaşımları)
+- [ ] İsterseniz LinkedIn ve ChatGPT Ads'i bağlayın: [bölüm 4 ve 5](06-HESAP-BAGLAMA.md#4-linkedin-ads)
 - [ ] Canlıya alınacağı zaman: SMTP, alan adı, sunucu ve güvenlik adımları
 
 ## Sizin yerinize verilen kararlar
@@ -33,8 +40,13 @@ Hepsi değiştirilebilir.
 | Karar                                                                           | Neden                                                                      |
 | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Mahalle = 4 haneli posta kodu bölgesi | Google mahalle adı vermiyor, posta kodu veriyor. Her bölgeye CBS'ye göre en çok kapladığı mahallenin adı yazıldı |
-| Hollanda'nın verisi daha çoksa harita Hollanda ile açılır | Müşterilerinizin çoğu orada |
-| Tek koyu tema | Digitalization Solutions sitesi de koyu |
+| Harita, en çok harcanan ülkenin illeriyle açılır | İsteğiniz. Bütün tıklamalar tek bir ildense o ilin ilçeleriyle açılır, üstten illere dönülür |
+| Yeri bilinmeyen tıklama "başka yer" sayılır | Tek il kararı yanlış verilmesin |
+| "AI Ads" = ChatGPT reklamları | Google'ın yapay zekâ yerleşimleri ayrı bir tutar olarak verilmiyor, Google Ads harcamasının içinde |
+| "Tüm işletmeler" gerçek hesap varken demo hesapları toplamaz | Demo tutarı gerçek harcama sanılmasın |
+| LinkedIn ve ChatGPT Ads yalnızca okunur | Önce veri doğrulansın; durdurma ve bütçe sonra eklenebilir |
+| Panel gece moduyla açılır, seçiminiz tarayıcıda saklanır | Digitalization Solutions sitesi de koyu |
+| Paylaşım sayıları yayından bugüne toplamdır | Meta paylaşım için günlük sayı vermiyor |
 | Yeni müşteri varsayılan olarak yalnızca görüntüler                              | Reklam bütçesi gerçek paradır; yönetim yetkisini siz tek tek açarsınız     |
 | Gerçek hesaplarda değişiklik kilitli başlar                                     | Önce demo ile denemeniz için                                               |
 | Müşterinin bütçe tavanı tek para biriminde geçerlidir                           | 500 TL'lik tavan euro hesabında 500 € sayılmasın                           |
@@ -59,11 +71,15 @@ Müşteriler arası veri sızıntısı veya bütçe tavanını aşma yolu bulunm
 
 ## Bilinen sınırlar
 
-- Gerçek hesap bağlanınca kontrol edilecekler: Google'da Türkiye illerinin hangi bölge alanında geldiği, Meta dönüşüm adları, TikTok yanıt alanları ve izin adresi.
+- Veri gelince kontrol edilecekler: Google'da Türkiye illerinin ve ilçelerinin hangi alanda geldiği, Meta dönüşüm adları, TikTok, LinkedIn ve ChatGPT Ads yanıt alanları.
 - İlçe ve mahalle verisi yalnızca Google'dan gelir. Meta ve TikTok bunu vermez; harita bunu ekranda yazar.
 - Google her gösterimin posta kodunu bilmez. Harita, harcamanın yüzde kaçını yerleştirebildiğini gösterir.
 - Google'ın Hollanda'daki 1.985 il altı yer adından 222'si bugünkü bir belediyeye eşlenemedi. Çoğu semt, bir bölümü eski belediye veya küçük köy. Veri gelirse "Haritada yeri olmayan kayıtlar"da görünür, kaybolmaz.
-- Türkiye'de ilçeler liste olarak görünür, haritada yalnızca iller boyanır.
+- Google Türkiye'de her ilçeyi ayrı bildirmez; tanıdığı 471 yerden 429'u bir ilçeye eşlendi. İlçesi belli olmayan kayıt kendi ilinin altında görünür.
+- Türkiye için mahalle veya posta kodu haritası yok.
+- Anahtar kelimeler yalnızca Google arama reklamlarından gelir. Performance Max harcaması "Anahtar kelimesi olmayan harcama" satırında görünür.
+- Donut'un ortasındaki il, platformların konum verisine göredir. LinkedIn'in bölge adları illerle her zaman eşleşmez.
+- 100'den az beğenisi olan Facebook sayfalarında izlenme ve erişim gelmeyebilir. TikTok ve LinkedIn paylaşımları henüz yok.
 - Türkiye ve Hollanda dışındaki bölgeler (ör. Bavyera) haritada boyanmaz, "Haritada yeri olmayan kayıtlar"da görünür. Ülke haritası çalışır.
 - Meta bölge verisinde ülke yazmadığı için, adı bir Türk veya Hollanda iliyle aynı olan yabancı bölge (ör. Belçika'daki Limburg) o ile sayılabilir.
 - Bütçesi reklam seti düzeyinde olan Meta kampanyalarında bütçe panelden değiştirilemez, tavan da denetlenemez.
@@ -72,6 +88,7 @@ Müşteriler arası veri sızıntısı veya bütçe tavanını aşma yolu bulunm
 
 ## Sonraki aşama
 
-1. Google Ads'i kendi hesabınızla bağlayıp rakamları ve ilçe/mahalle verisini Google Ads ekranıyla karşılaştırma
-2. Canlıya alma kararı verilince: iki adımlı giriş ve diğer güvenlik adımları
-3. Otomatik aylık rapor ve uyarılar: [03-YOL-HARITASI.md](03-YOL-HARITASI.md)
+1. Google rakamlarını aynı tarihler için Google Ads ekranıyla karşılaştırma
+2. Meta iznini verip kendi paylaşımlarınızı bağlama
+3. Canlıya alma kararı verilince: iki adımlı giriş ve diğer güvenlik adımları
+4. Otomatik aylık rapor ve uyarılar

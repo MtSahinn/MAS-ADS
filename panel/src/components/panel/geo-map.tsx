@@ -1,34 +1,39 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui";
+import { Bilgi } from "@/components/ui/bilgi";
 import { PLATFORM_LABEL } from "@/lib/ads/platforms";
 import type { GeoLevel } from "@/lib/db/schema";
+import { levelOf, startIn, startPlace, type LandView, type MapView } from "@/lib/geo/start";
 import { DASH, formatMetric, formatPercent } from "@/lib/reports/format";
-import { METRIC, ratio, type MetricKey } from "@/lib/reports/metrics";
+import { METRIC, METRIC_INFO, ratio, type MetricKey } from "@/lib/reports/metrics";
 import { naturalScale, NO_DATA_FILL, ZERO_FILL } from "@/lib/reports/scale";
 import type { GeoReport, GeoRow } from "@/lib/reports/types";
 import { MapCanvas, type Box, type Shape } from "./map-canvas";
 import { Segmented } from "./segmented";
 
-type View = "nl" | "tr" | "world";
 type MapFile = { viewBox: string; locations: Shape[] };
-type NlFile = { viewBox: string; provinces: Shape[]; gemeenten: Shape[] };
+type LandFile = { viewBox: string; provinces: Shape[]; districts?: Shape[]; gemeenten?: Shape[] };
 type MapMetric = Extract<MetricKey, "costMicros" | "impressions" | "clicks" | "ctr" | "conversions">;
 const METRICS: MapMetric[] = ["costMicros", "impressions", "clicks", "ctr", "conversions"];
 const ADDITIVE = new Set<MetricKey>(["costMicros", "impressions", "clicks", "conversions"]);
-const VIEW_LABEL: Record<View, string> = { nl: "Hollanda", tr: "Türkiye", world: "Dünya" };
-const FILE: Record<View, string> = { nl: "/maps/nl.json", tr: "/maps/turkey.json", world: "/maps/world.json" };
-const HEIGHT: Record<View, string> = { nl: "h-[25rem] sm:h-[36rem]", tr: "aspect-[10171/4536]", world: "aspect-[10100/6660]" };
+const VIEWS = ["nl", "tr", "world"] as const;
+const VIEW_LABEL: Record<MapView, string> = { nl: "Hollanda", tr: "Türkiye", world: "Dünya" };
+const FILE: Record<MapView, string> = { nl: "/maps/nl.json", tr: "/maps/tr.json", world: "/maps/world.json" };
+const HEIGHT: Record<MapView, string> = { nl: "h-[25rem] sm:h-[36rem]", tr: "h-[17rem] sm:h-auto sm:aspect-[33538/14427]", world: "aspect-[10100/6660]" };
+/** İl ve ilçe haritası olan ülkeler. postal: posta kodu sınırlarının klasörü, yoksa en alt düzey ilçedir. */
+const LAND: Record<LandView, { postal: string | null; search: string; placeholder: string; source: string }> = {
+  nl: { postal: "/maps/nl-pc4", search: "İl, ilçe, mahalle veya posta kodu ara", placeholder: "İlçe, mahalle veya posta kodu", source: "Sınırlar: CBS, Kadaster ve PDOK, CC BY 4.0" },
+  tr: { postal: null, search: "İl veya ilçe ara", placeholder: "İl veya ilçe", source: "Sınırlar: © OpenStreetMap katkıcıları (ODbL), geoBoundaries" },
+};
 const WORD: Record<GeoLevel, { one: string; many: string; breakdown: string }> = {
   country: { one: "ülke", many: "Ülkeler", breakdown: "ülke kırılımında" },
   region: { one: "il", many: "İller", breakdown: "il kırılımında" },
   city: { one: "ilçe", many: "İlçeler", breakdown: "ilçe kırılımında" },
   postal: { one: "mahalle", many: "Mahalleler", breakdown: "mahalle kırılımında" },
 };
-/** Görünümün haritasında yeri olan kodlar. */
-const ON_MAP: Record<View, RegExp> = { nl: /^(NL-([A-Z]{2}|\d{4})|GM\d{4})$/, tr: /^TR-\d{2}$/, world: /^[A-Z]{2}$/ };
-/** Eşleşmeyen kayıtlar: "?NL:ad" ülkesi bilinen, "?:ad" bilinmeyen. */
-const OFF_MAP: Record<View, RegExp> = { nl: /^\?(NL)?:/, tr: /^\?(TR)?:/, world: /^\?/ };
+/** Eşleşmeyen kayıtlar: "?NL:ad" ülkesi, "?TR-34:ad" ili bilinen, "?:ad" bilinmeyen. */
+const OFF_MAP: Record<MapView, RegExp> = { nl: /^\?(NL)?:/, tr: /^\?(TR(-\d{2})?)?:/, world: /^\?/ };
 const LIST_LIMIT = 100;
 const EMPTY: Shape[] = [];
 
@@ -60,19 +65,12 @@ function useFiles(urls: string[]) {
 }
 const plain = (s: string) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
 
-function startView(reports: Record<GeoLevel, GeoReport>): View {
-  const cost = (code: string) => reports.country.rows.find((r) => r.code === code)?.costMicros
-    ?? reports.region.rows.filter((r) => r.code.startsWith(`${code}-`)).reduce((n, r) => n + r.costMicros, 0);
-  const nl = cost("NL"), tr = cost("TR");
-  if (nl === 0 && tr === 0) return reports.country.rows.length > 0 ? "world" : "nl";
-  return nl >= tr ? "nl" : "tr";
-}
-
 export function GeoMap({ reports, currency }: { reports: Record<GeoLevel, GeoReport>; currency: string }) {
-  const [view, setView] = useState<View>(() => startView(reports));
-  const [detail, setDetail] = useState<GeoLevel>(() => (reports.city.rows.some((r) => ON_MAP.nl.test(r.code)) ? "city" : "region"));
-  /** Hollanda'da içine girilen il veya ilçe. */
-  const [scope, setScope] = useState<string | null>(null);
+  const start = useMemo(() => startPlace(reports), [reports]);
+  const [view, setView] = useState<MapView>(start.view);
+  const [detail, setDetail] = useState<GeoLevel>(start.detail);
+  /** İçine girilen il veya ilçe. */
+  const [scope, setScope] = useState<string | null>(start.scope);
   const [metric, setMetric] = useState<MapMetric>("costMicros");
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -81,8 +79,16 @@ export function GeoMap({ reports, currency }: { reports: Record<GeoLevel, GeoRep
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const listRef = useRef<HTMLDivElement>(null);
 
-  const has = (l: GeoLevel, v: View = view) => reports[l].rows.some((r) => ON_MAP[v].test(r.code) || (v === "tr" && r.code.startsWith("?TR:")));
-  const level: GeoLevel = view === "world" ? "country" : view === "nl" ? (scope?.startsWith("GM") ? "postal" : detail) : detail === "city" && has("city") ? "city" : "region";
+  // Yeni dönem veya filtre başka bir başlangıç yeri veriyorsa oraya geçilir; aynıysa kullanıcının bulunduğu yer korunur.
+  const startKey = `${start.view}|${start.scope}`;
+  const [applied, setApplied] = useState(startKey);
+  if (applied !== startKey) { setApplied(startKey); reset(start.view); }
+
+  const land = view === "world" ? null : LAND[view];
+  const has = (l: GeoLevel) => reports[l].rows.some((r) => levelOf(view, r.code) === l);
+  /** Kapsam bir ilçe: posta kodları gösterilir. */
+  const inDistrict = scope !== null && levelOf(view, scope) === "city";
+  const level: GeoLevel = view === "world" ? "country" : inDistrict ? "postal" : detail;
   const word = WORD[level], report = reports[level];
   const { kind, label } = METRIC[metric];
   const shortLabel = metric === "ctr" ? "CTR" : label;
@@ -91,63 +97,62 @@ export function GeoMap({ reports, currency }: { reports: Record<GeoLevel, GeoRep
 
   /* ---------- Sınır dosyaları ---------- */
   const main = useFiles([FILE[view]]);
-  const nl = view === "nl" ? (main.data[FILE.nl] as NlFile | undefined) : undefined;
-  const flat = view === "nl" ? undefined : (main.data[FILE[view]] as MapFile | undefined);
-  const province = scope?.startsWith("GM") ? nl?.gemeenten.find((g) => g.code === scope)?.parent : scope;
-  const pcUrls = nl && level === "postal" ? (province ? [province] : nl.provinces.map((p) => p.code)).map((c) => `/maps/nl-pc4/${c}.json`) : [];
+  const file = main.data[FILE[view]], landFile = land ? (file as LandFile | undefined) : undefined, flat = land ? undefined : (file as MapFile | undefined);
+  const provinces = landFile?.provinces ?? EMPTY, districts = landFile?.districts ?? landFile?.gemeenten ?? EMPTY;
+  const province = inDistrict ? districts.find((g) => g.code === scope)?.parent : scope;
+  const pcUrls = land?.postal && landFile && level === "postal" ? (province ? [province] : provinces.map((p) => p.code)).map((c) => `${land.postal}/${c}.json`) : [];
   const pc = useFiles(pcUrls);
   const pcKey = pcUrls.join("|");
   const pcReady = pcUrls.every((u) => pc.data[u]);
   const failed = main.failed || pc.failed;
 
   const { shapes, backdrop, borders, focus, viewBox } = useMemo(() => {
-    if (!nl) return { shapes: flat?.locations ?? EMPTY, backdrop: EMPTY, borders: EMPTY, focus: null, viewBox: flat?.viewBox ?? "0 0 1 1" };
-    const within = (s: Shape) => !scope || s.parent === scope;
-    const list = level === "region" ? nl.provinces
-      : level === "city" ? nl.gemeenten.filter(within)
-        : pcReady ? (pcKey ? pcKey.split("|") : []).flatMap((u) => (pc.data[u] as MapFile).locations).filter((s) => !scope?.startsWith("GM") || s.parent === scope) : EMPTY;
-    const target = scope ? (nl.provinces.find((p) => p.code === scope) ?? nl.gemeenten.find((g) => g.code === scope)) : undefined;
+    if (!landFile) return { shapes: flat?.locations ?? EMPTY, backdrop: EMPTY, borders: EMPTY, focus: null, viewBox: flat?.viewBox ?? "0 0 1 1" };
+    const list = level === "region" ? provinces
+      : level === "city" ? districts.filter((s) => !scope || s.parent === scope)
+        : pcReady ? (pcKey ? pcKey.split("|") : []).flatMap((u) => (pc.data[u] as MapFile).locations).filter((s) => !inDistrict || s.parent === scope) : EMPTY;
+    const target = scope ? (provinces.find((p) => p.code === scope) ?? districts.find((g) => g.code === scope)) : undefined;
     return {
-      shapes: list, backdrop: scope || list.length === 0 ? nl.gemeenten : EMPTY, borders: scope ? (target ? [target] : EMPTY) : level === "region" ? EMPTY : nl.provinces,
-      focus: (target?.box ?? null) as Box | null, viewBox: nl.viewBox,
+      shapes: list, backdrop: scope || list.length === 0 ? districts : EMPTY, borders: scope ? (target ? [target] : EMPTY) : level === "region" ? EMPTY : provinces,
+      focus: (target?.box ?? null) as Box | null, viewBox: landFile.viewBox,
     };
-  }, [nl, flat, level, scope, pcReady, pcKey, pc.data]);
+  }, [landFile, flat, provinces, districts, level, scope, inDistrict, pcReady, pcKey, pc.data]);
 
   /* ---------- Veri ---------- */
   const { rows, offMap, byCode, share, names } = useMemo(() => {
     const order = (a: GeoRow, b: GeoRow) => (b[metric] ?? -1) - (a[metric] ?? -1) || a.name.localeCompare(b.name, "tr");
-    const listed = view === "tr" && level === "city" ? (r: GeoRow) => r.code.startsWith("?TR:") : (r: GeoRow) => ON_MAP[view].test(r.code);
-    const rows = report.rows.filter((r) => listed(r) && (!scope || r.parents.includes(scope))).sort(order);
-    const offMap = scope ? [] : report.rows.filter((r) => !listed(r) && OFF_MAP[view].test(r.code)).sort(order);
+    const here = report.rows.filter((r) => !scope || r.parents.includes(scope)).sort(order);
+    const rows = here.filter((r) => levelOf(view, r.code) !== null), offMap = here.filter((r) => OFF_MAP[view].test(r.code));
     const total = ADDITIVE.has(metric) ? [...rows, ...offMap].reduce((n, r) => n + (r[metric] ?? 0), 0) : 0;
-    const names = new Map([...(nl ? [...nl.provinces, ...nl.gemeenten] : []), ...shapes].map((s) => [s.code, s.name]));
+    const names = new Map([...provinces, ...districts, ...shapes].map((s) => [s.code, s.name]));
     return { rows, offMap, names, byCode: new Map(Object.values(reports).flatMap((r) => r.rows).map((r) => [r.code, r])), share: (v: number | null) => (total > 0 ? ratio(v, total) : null) };
-  }, [report, reports, view, level, scope, metric, nl, shapes]);
-  /** Türkiye'de ilçe sınırı yok: harita illeri boyar, liste ilçeleri gösterir. */
-  const mapRows = useMemo(() => (view === "tr" ? reports.region.rows.filter((r) => ON_MAP.tr.test(r.code)) : rows), [view, reports, rows]);
+  }, [report, reports, view, scope, metric, provinces, districts, shapes]);
   const nameOf = (code: string) => byCode.get(code)?.name ?? names.get(code) ?? code;
 
-  const scale = useMemo(() => naturalScale(mapRows.map((r) => r[metric])), [mapRows, metric]);
+  const scale = useMemo(() => naturalScale(rows.map((r) => r[metric])), [rows, metric]);
   const { fills, labels, order } = useMemo(() => {
     const fills = new Map<string, string>(), labels = new Map<string, string>();
-    for (const r of mapRows) {
+    for (const r of rows) {
       const color = scale.colorOf(r[metric]);
       if (color) fills.set(r.code, color);
       labels.set(r.code, `${r.name}: ${METRIC[metric].label} ${r[metric] === null ? "verisi yok" : formatMetric(r[metric], METRIC[metric].kind, currency)}`);
     }
-    return { fills, labels, order: mapRows.map((r) => r.code) };
-  }, [mapRows, scale, metric, currency]);
+    return { fills, labels, order: rows.map((r) => r.code) };
+  }, [rows, scale, metric, currency]);
 
   const found = useMemo(() => {
     const q = plain(query.trim());
     if (q.length < 2) return null;
-    const pool = view === "nl" ? [...reports.region.rows, ...reports.city.rows, ...reports.postal.rows].filter((r) => ON_MAP.nl.test(r.code)) : rows;
+    const pool = view === "world" ? rows : [...reports.region.rows, ...reports.city.rows, ...reports.postal.rows].filter((r) => levelOf(view, r.code) !== null);
     return pool.filter((r) => plain(r.name).includes(q)).sort((a, b) => Number(plain(b.name).startsWith(q)) - Number(plain(a.name).startsWith(q)));
   }, [query, view, reports, rows]);
   const list = found ?? rows, visible = all ? list : list.slice(0, LIST_LIMIT);
 
   /* ---------- Gezinme ---------- */
-  function reset(next: View) { setView(next); setScope(null); setSelected(null); setHovered(null); setQuery(""); setAll(false); }
+  function reset(next: MapView) {
+    const at = next === "world" ? null : startIn(reports, next);
+    setView(next); setScope(at?.scope ?? null); setDetail(at?.detail ?? "region"); setSelected(null); setHovered(null); setQuery(""); setAll(false);
+  }
   function enter(code: string | null, l: GeoLevel) { setScope(code); setDetail(l); setSelected(null); setHovered(null); setQuery(""); setAll(false); }
   function select(code: string | null) {
     setSelected(code);
@@ -159,19 +164,21 @@ export function GeoMap({ reports, currency }: { reports: Record<GeoLevel, GeoRep
       else if (top + row.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top + row.offsetHeight - box.clientHeight;
     }
   }
-  /** Hollanda'da bir yere tıklamak içine girer; altında veri yoksa yalnızca seçer. */
+  /** Bir il veya ilçeye tıklamak içine girer; altında veri yoksa yalnızca seçer. */
   function open(code: string) {
-    if (view === "nl") {
-      if (/^NL-[A-Z]{2}$/.test(code) && has("city")) return enter(code, "city");
-      if (code.startsWith("GM") && has("postal")) return enter(code, "postal");
-      const parent = code.startsWith("NL-") ? byCode.get(code)?.parents[0] : undefined;
-      if (found && parent) { enter(parent, "postal"); return setSelected(code); }
-    }
+    const at = land && levelOf(view, code);
+    if (at === "region" && has("city")) return enter(code, "city");
+    if (at === "city" && has("postal")) return enter(code, "postal");
+    const parent = at && at !== "region" ? byCode.get(code)?.parents[0] : undefined;
+    if (found && at && parent) { enter(parent, at); return setSelected(code); }
     select(code === selected ? null : code);
   }
   function up() {
-    if (!scope) return;
-    if (scope.startsWith("GM") && province) enter(province, "city"); else enter(null, has("city") ? "city" : "region");
+    if (inDistrict && province) enter(province, "city"); else if (scope) enter(null, "region");
+  }
+  function pick(l: GeoLevel) {
+    if (l === "region") enter(null, l); else if (l === "city" && inDistrict && province) enter(province, l);
+    else { setDetail(l); setSelected(null); setAll(false); }
   }
 
   /* ---------- Metinler ---------- */
@@ -184,31 +191,29 @@ export function GeoMap({ reports, currency }: { reports: Record<GeoLevel, GeoRep
   const parentCost = view === "world" ? null : (scope ? byCode.get(scope) : reports.country.rows.find((r) => r.code === view.toUpperCase()))?.costMicros ?? null;
   const covered = parentCost ? ratio(rows.reduce((n, r) => n + r.costMicros, 0), parentCost) : null;
   const parentName = scope ? nameOf(scope) : VIEW_LABEL[view];
-  const levels: GeoLevel[] = view === "nl" ? (scope ? ["city", "postal"] : ["region", "city", "postal"]) : ["region", "city"];
-  const crumbs = view === "nl" && scope ? [{ code: null as string | null, name: "Hollanda" }, ...(province && province !== scope ? [{ code: province, name: nameOf(province) }] : []), { code: scope, name: nameOf(scope) }] : [];
+  const levels: GeoLevel[] = land?.postal ? ["region", "city", "postal"] : ["region", "city"];
+  const crumbs = scope ? [{ code: null as string | null, name: VIEW_LABEL[view] }, ...(province && province !== scope ? [{ code: province, name: nameOf(province) }] : []), { code: scope, name: nameOf(scope) }] : [];
 
   return (
     <section aria-labelledby={`${uid}-baslik`} className="min-w-0 overflow-hidden rounded-[var(--radius-kart)] bg-yuzey">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
         <h2 id={`${uid}-baslik`} className="text-xl font-semibold">Reklamlar nereye ulaştı?</h2>
-        <Segmented label="Harita" value={view} options={(["nl", "tr", "world"] as const).map((v) => ({ value: v, label: VIEW_LABEL[v] }))} onChange={reset} />
+        <Segmented label="Harita" value={view} options={VIEWS.map((v) => ({ value: v, label: VIEW_LABEL[v] }))} onChange={reset} />
       </div>
       <div className="mt-4 grid border-t border-cizgi lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="min-w-0 p-5">
           <div className="flex flex-wrap items-center gap-3">
             <Segmented label="Harita ölçüsü" value={metric} onChange={setMetric} options={METRICS.map((m) => ({ value: m, label: m === "ctr" ? "CTR" : METRIC[m].label }))} />
-            {!scope?.startsWith("GM") && (view === "nl" || (view === "tr" && has("city"))) && (
-              <Segmented label="Ayrıntı" value={level} onChange={(l) => { setDetail(l); setSelected(null); setAll(false); }} options={levels.map((l) => ({ value: l, label: WORD[l].many }))} />
-            )}
+            {land && <Segmented label="Ayrıntı" value={level} onChange={pick} options={levels.map((l) => ({ value: l, label: WORD[l].many }))} />}
           </div>
           {crumbs.length > 0 && (
             <nav aria-label="Harita konumu" className="mt-3">
               <ol className="flex flex-wrap items-center gap-2 text-sm">
                 {crumbs.map((c, i) => (
-                  <li key={c.code ?? "nl"} className="flex items-center gap-2">
+                  <li key={c.code ?? view} className="flex items-center gap-2">
                     {i > 0 && <span aria-hidden="true" className="text-soluk">/</span>}
                     {i === crumbs.length - 1 ? <span aria-current="location" className="font-medium">{c.name}</span>
-                      : <button type="button" className="min-h-8 text-ana underline-offset-4 hover:underline" onClick={() => enter(c.code, "city")}>{c.name}</button>}
+                      : <button type="button" className="min-h-8 text-ana underline-offset-4 hover:underline" onClick={() => enter(c.code, c.code ? "city" : "region")}>{c.name}</button>}
                   </li>
                 ))}
               </ol>
@@ -219,9 +224,9 @@ export function GeoMap({ reports, currency }: { reports: Record<GeoLevel, GeoRep
           {rows.length === 0 && <p className="mt-3 text-sm text-soluk">Bu dönem için {parentName} içinde {word.one} düzeyinde veri yok.</p>}
 
           <div className={`relative mt-4 overflow-hidden rounded-md ${HEIGHT[view]}`}>
-            {nl || flat ? (
-              <MapCanvas viewBox={viewBox} shapes={shapes} backdrop={backdrop} borders={borders} focus={focus} stroke={view === "world" ? 0.4 : level === "postal" && !scope ? 0.2 : 0.7} fills={fills} labels={labels} order={order} prefix={uid}
-                label={`${parentName} haritası, ${view === "tr" ? "iller" : word.many.toLocaleLowerCase("tr")}. ${label}. Ok tuşlarıyla gezin${view === "nl" ? ", Enter ile içine girin, Escape ile geri dönün" : ", Escape ile seçimi kaldırın"}.`}
+            {file ? (
+              <MapCanvas viewBox={viewBox} shapes={shapes} backdrop={backdrop} borders={borders} focus={focus} stroke={view === "world" || (districts.length > 500 && level === "city" && !scope) ? 0.4 : level === "postal" && !scope ? 0.2 : 0.7} fills={fills} labels={labels} order={order} prefix={uid}
+                label={`${parentName} haritası, ${word.many.toLocaleLowerCase("tr")}. ${label}. Ok tuşlarıyla gezin${land ? ", Enter ile içine girin, Escape ile geri dönün" : ", Escape ile seçimi kaldırın"}.`}
                 selected={selected} hovered={hovered} onHover={setHovered} onSelect={select} onOpen={open} onUp={up}
                 tip={(c) => { const r = byCode.get(c); return <><p className="sayi text-base font-semibold">{r ? show(r[metric]) : "Veri yok"}</p><p>{nameOf(c)}</p>{r?.place && <p className="text-soluk">{r.place}</p>}</>; }} />
             ) : !failed && <div role="status" className="grid h-full place-items-center bg-zemin text-sm text-soluk">Harita yükleniyor…</div>}
@@ -242,7 +247,7 @@ export function GeoMap({ reports, currency }: { reports: Record<GeoLevel, GeoRep
               </span>
             ))}
             {scale.hasZero && <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-4 rounded-[2px]" style={{ background: ZERO_FILL }} />0</span>}
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span aria-hidden="true" className="h-3 w-4 rounded-[2px] border border-[#363c47]" style={{ background: NO_DATA_FILL }} />Veri yok</span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span aria-hidden="true" className="h-3 w-4 rounded-[2px] border border-[var(--harita-cizgi)]" style={{ background: NO_DATA_FILL }} />Veri yok</span>
           </div>
 
           <div className="mt-5 min-h-24 border-t border-cizgi pt-4">
@@ -253,7 +258,7 @@ export function GeoMap({ reports, currency }: { reports: Record<GeoLevel, GeoRep
                   <dl className="mt-2 grid grid-cols-2 gap-x-5 gap-y-2 sm:grid-cols-3 xl:grid-cols-6">
                     {([...METRICS, "cpc"] as const).map((k) => (
                       <div key={k} className="min-w-0">
-                        <dt className="text-xs text-soluk">{k === "ctr" ? "CTR" : k === "cpc" ? "TBM" : METRIC[k].label}</dt>
+                        <dt className="flex items-center gap-1.5 text-xs text-soluk">{k === "ctr" ? "CTR" : k === "cpc" ? "TBM" : METRIC[k].label}<Bilgi label={METRIC[k].label}>{METRIC_INFO[k]}</Bilgi></dt>
                         <dd className="sayi font-medium">{formatMetric(focusRow[k], METRIC[k].kind, currency)}{k === "conversions" && focusRow.conversionsPartial && <span className="text-sm font-normal text-soluk"> (kısmi)</span>}</dd>
                       </div>
                     ))}
@@ -262,7 +267,7 @@ export function GeoMap({ reports, currency }: { reports: Record<GeoLevel, GeoRep
                 {focusRow?.conversions === null && <p className="mt-2 text-xs text-soluk">Dönüşüm: platform bu kırılımda bilgi vermiyor.</p>}
                 {view === "world" && (focusCode === "NL" || focusCode === "TR") && <Button variant="quiet" className="mt-2 -ml-4" onClick={() => reset(focusCode === "NL" ? "nl" : "tr")}>{focusCode === "NL" ? "Hollanda" : "Türkiye"} haritasını aç</Button>}
               </>
-            ) : <p className="text-sm text-soluk">{view === "nl" ? "Bir ile veya ilçeye tıklayarak içine girin." : `Ayrıntılar için haritadan veya listeden bir ${word.one} seçin.`}</p>}
+            ) : <p className="text-sm text-soluk">{land?.postal ? "Bir ile veya ilçeye tıklayarak içine girin." : land && level === "region" && has("city") ? "Bir ile tıklayarak ilçelerini açın." : `Ayrıntılar için haritadan veya listeden bir ${word.one} seçin.`}</p>}
           </div>
 
           {offMap.length > 0 && (
@@ -277,18 +282,17 @@ export function GeoMap({ reports, currency }: { reports: Record<GeoLevel, GeoRep
           <div className="mt-4 max-w-prose space-y-1 text-xs text-soluk">
             {covered !== null && covered < 0.98 && rows.length > 0 && <p>Bu görünüm, {parentName} harcamasının {formatPercent(covered, 0)} kadarını yerleştirebiliyor. Kalanında platform {word.one} bilgisi vermedi.</p>}
             {level === "postal" && <p>Mahalle görünümü 4 haneli posta kodu bölgelerini gösterir. Ad, bölgenin en büyük bölümünü kaplayan mahalleye aittir.</p>}
-            {view === "tr" && level === "city" && <p>Türkiye haritası illeri boyar. İlçe ve şehirler listede yer alır.</p>}
-            {view === "nl" && <p>Sınırlar: CBS, Kadaster ve PDOK, CC BY 4.0</p>}
+            {land && <p>{land.source}</p>}
             {view === "world" && <p>Dünya haritası: @svg-maps/world, CC BY 4.0</p>}
           </div>
         </div>
 
         <div className="flex min-w-0 flex-col border-t border-cizgi lg:relative lg:border-t-0 lg:border-l">
           <div className="flex min-h-0 flex-col lg:absolute lg:inset-0">
-            {(view === "nl" || rows.length > 15) && (
+            {(land || rows.length > 15) && (
               <div className="border-b border-cizgi p-3">
-                <input type="search" spellCheck={false} autoComplete="off" value={query} onChange={(e) => { setQuery(e.target.value); setAll(false); }} aria-label={view === "nl" ? "İl, ilçe, mahalle veya posta kodu ara" : `${word.one} ara`}
-                  placeholder={view === "nl" ? "İlçe, mahalle veya posta kodu" : "Listede ara"} className="h-10 w-full rounded-md border border-cizgi bg-zemin px-3 text-sm placeholder:text-soluk hover:border-soluk/60" />
+                <input type="search" spellCheck={false} autoComplete="off" value={query} onChange={(e) => { setQuery(e.target.value); setAll(false); }} aria-label={land ? land.search : `${word.one} ara`}
+                  placeholder={land ? land.placeholder : "Listede ara"} className="h-10 w-full rounded-md border border-kenar bg-zemin px-3 text-sm placeholder:text-soluk hover:border-soluk/60" />
               </div>
             )}
             <div ref={listRef} tabIndex={0} role="region" aria-label={`${label}, ${word.one} listesi`} className="relative max-h-[30rem] min-h-0 flex-1 overflow-y-auto -outline-offset-2 lg:max-h-none">

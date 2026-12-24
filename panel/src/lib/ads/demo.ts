@@ -1,7 +1,8 @@
-import type { AdPlatformAdapter, RemoteCampaign, RemoteDaily, RemoteGeo } from "@/lib/contracts";
+import type { AdPlatformAdapter, RemoteCampaign, RemoteDaily, RemoteGeo, RemoteKeyword } from "@/lib/contracts";
 import type { Platform } from "@/lib/db/schema";
 import { addDays, dateIn, eachDate } from "./dates";
-import { mergeGeo, NL_GEO, normalizeCountry, normalizeRegion } from "./regions";
+import { mergeKeywords } from "./keywords";
+import { mergeGeo, NL_GEO, normalizeCountry, normalizeRegion, TR_GEO } from "./regions";
 
 /**
  * Örnek veri. Rastgelelik hesap no + tarihten türetilir: aynı gün her senkronda aynı değeri verir.
@@ -23,6 +24,20 @@ const COUNTRIES: Record<string, number> = { TR: 930, DE: 34, NL: 11, AT: 7, FR: 
 const COUNTRIES_NL: Record<string, number> = { NL: 955, BE: 26, DE: 14, GB: 5 };
 /** Hollanda örneği: Rotterdam çevresinde çalışan bir işletme. Belediye → ağırlık */
 const NL_CITIES: [string, number][] = [["GM0599", 400], ["GM0518", 150], ["GM0363", 120], ["GM0606", 60], ["GM0503", 50], ["GM0344", 45], ["GM0622", 40], ["GM0502", 38], ["GM0505", 32], ["GM0758", 25], ["GM0772", 22], ["GM0855", 18]];
+/** Yaklaşık ilçe nüfusları (bin kişi). Örnek veri küçük kalsın diye yalnızca büyük illerin büyük ilçeleri. */
+const TR_DISTRICTS: Record<string, string> = {
+  "TR-34": "esenyurt 983, kucukcekmece 790, pendik 750, umraniye 730, bagcilar 719, bahcelievler 576, sultangazi 532, maltepe 524, uskudar 517, basaksehir 514, sancaktepe 492, gaziosmanpasa 480, kartal 480, kadikoy 467, kagithane 447, avcilar 440, esenler 427, eyupsultan 420, atasehir 416, beylikduzu 412, sultanbeyli 360, fatih 356, sariyer 345, arnavutkoy 336, cekmekoy 299, tuzla 293, zeytinburnu 280, buyukcekmece 277, gungoren 269, bayrampasa 268, sisli 264, beykoz 246, silivri 221, bakirkoy 219, beyoglu 218, besiktas 170, catalca 78, sile 48, adalar 16",
+  "TR-06": "cankaya 937, kecioren 930, yenimahalle 700, mamak 680, etimesgut 614, sincan 570, altindag 410, pursaklar 160, golbasi 150, polatli 130",
+  "TR-35": "buca 520, karabaglar 475, bornova 450, karsiyaka 345, konak 330, bayrakli 300, cigli 210, torbali 210, menemen 200, gaziemir 138",
+  "TR-16": "osmangazi 890, yildirim 655, nilufer 540, inegol 300, gemlik 120, mudanya 110",
+  "TR-07": "kepez 610, muratpasa 520, alanya 360, manavgat 255, konyaalti 205, serik 140",
+  "TR-42": "selcuklu 690, karatay 370, meram 345, eregli 155, aksehir 95", "TR-01": "seyhan 790, yuregir 410, cukurova 390, saricam 215, ceyhan 160",
+  "TR-41": "gebze 410, izmit 375, darica 230, korfez 180, golcuk 175, derince 145, cayirova 150", "TR-27": "sahinbey 940, sehitkamil 870, nizip 150", "TR-63": "eyyubiye 390, haliliye 400, siverek 270, viransehir 210, karakopru 260",
+};
+const districtWeights = new Map(Object.entries(TR_DISTRICTS).map(([il, text]) => [il, text.split(", ").map((x) => {
+  const [slug, weight] = x.split(" "), code = `${il}-${slug}`;
+  return { code, name: TR_GEO.districts.get(code)!.name, weight: Number(weight) };
+})]));
 const isDutch = (a: DemoAccount) => a.timezone === "Europe/Amsterdam";
 
 type Template = { name: string; objective: string; budget: number; ctr: number; cvr: number; value: number; trend: number; paused?: true; noBudget?: true; shared?: true };
@@ -45,9 +60,20 @@ const TEMPLATES: Record<Platform, Template[]> = {
     { name: "Dönüşüm · Web Sitesi", objective: "WEB_CONVERSIONS", budget: 900, ctr: 0.01, cvr: 0.019, value: 690, trend: 0.4 },
     { name: "Spark Ads · Etkileşim", objective: "ENGAGEMENT", budget: 350, ctr: 0.016, cvr: 0.005, value: 480, trend: 0, paused: true },
   ],
+  linkedin: [
+    { name: "Karar Vericiler · Form", objective: "LEAD_GENERATION", budget: 800, ctr: 0.006, cvr: 0.05, value: 0, trend: 0.1 },
+    { name: "Web Sitesi Ziyareti", objective: "WEBSITE_VISIT", budget: 450, ctr: 0.005, cvr: 0.01, value: 600, trend: 0.05 },
+  ],
+  ai: [
+    { name: "ChatGPT · Hizmet Aramaları", objective: "TRAFFIC", budget: 300, ctr: 0.009, cvr: 0.03, value: 700, trend: 0.3 },
+  ],
+};
+const KEYWORDS: Record<"tr" | "nl", string[]> = {
+  tr: ["mobilya mağazası", "özel ölçü dolap", "koltuk takımı fiyatları", "yatak odası takımı", "mutfak dolabı", "yemek masası", "tv ünitesi", "mobilya kampanya"],
+  nl: ["website laten maken", "webdesign rotterdam", "online marketing bureau", "google ads uitbesteden", "seo specialist", "webshop laten maken", "automatisering mkb", "digitalisering bedrijf"],
 };
 const DUTCH_POSTCODES = new Map(NL_CITIES.map(([gm]) => [gm, Object.entries(NL_GEO.postcodes).filter(([, p]) => p[0] === gm && p[2] > 500).map(([pc, p]) => ({ code: `NL-${pc}`, name: `${pc} ${p[1]}`, weight: p[2] }))]));
-const CPC_TRY: Record<Platform, number> = { google: 9, meta: 6, tiktok: 4 };
+const CPC_TRY: Record<Platform, number> = { google: 9, meta: 6, tiktok: 4, linkedin: 45, ai: 14 };
 /** pazar … cumartesi */
 const WEEKDAY = [0.86, 1.06, 1.08, 1.05, 1.02, 0.98, 0.88];
 const EPOCH = Date.UTC(2026, 0, 1);
@@ -109,14 +135,25 @@ export function createDemoAdapter(account: DemoAccount, now: () => Date = () => 
     return out;
   }
 
+  /** Bir satırı alt yerlere böler; parçaların toplamı satırın kendisidir. */
+  function share(r: RemoteGeo, level: RemoteGeo["level"], places: { code: string; name: string; weight: number }[]): RemoteGeo[] {
+    const { date } = r, w = places.map((p) => p.weight * (0.7 + 0.6 * rnd(externalId, p.code)) * (0.85 + 0.3 * rnd(externalId, p.code, date)));
+    const [imp, clk, cost, conv] = [split(r.impressions, w), split(r.clicks, w), split(r.costMicros / 10_000, w), split(r.conversions ?? 0, w)];
+    return places.map((p, i) => ({ date, level, code: p.code, name: p.name, impressions: imp[i]!, clicks: Math.min(clk[i]!, imp[i]!), costMicros: cost[i]! * 10_000, conversions: conv[i]! }));
+  }
+
+  /** Bu illerin ilçeleri il satırına eşittir. Gerçekte olduğu gibi bir payın ilçesi belirsizdir; öbür iller tek satırda bilinmez. */
+  function turkishDistricts(regions: RemoteGeo[]): RemoteGeo[] {
+    return mergeGeo(regions.flatMap((r) => {
+      const places = districtWeights.get(r.code), name = `${r.name} (ilçesi belirsiz)`;
+      if (!places) return [{ ...r, level: "city" as const, code: "?TR:Bilinmeyen", name: "Bilinmeyen" }];
+      return share(r, "city", [...places, { code: `?${r.code}:${name}`, name, weight: places.reduce((n, p) => n + p.weight, 0) * 0.08 }]);
+    }));
+  }
+
   /** İlçe toplamı = il toplamı = Hollanda satırı. Posta kodlarının bir kısmı gerçekte olduğu gibi bilinmez. */
-  function dutch(date: string, countries: RemoteGeo[]): RemoteGeo[] {
+  function dutch(countries: RemoteGeo[]): RemoteGeo[] {
     const home = countries.find((c) => c.code === "NL")!;
-    const share = (r: RemoteGeo, level: RemoteGeo["level"], places: { code: string; name: string; weight: number }[]): RemoteGeo[] => {
-      const w = places.map((p) => p.weight * (0.7 + 0.6 * rnd(externalId, p.code)) * (0.85 + 0.3 * rnd(externalId, p.code, date)));
-      const [imp, clk, cost, conv] = [split(r.impressions, w), split(r.clicks, w), split(r.costMicros / 10_000, w), split(r.conversions ?? 0, w)];
-      return places.map((p, i) => ({ date, level, code: p.code, name: p.name, impressions: imp[i]!, clicks: Math.min(clk[i]!, imp[i]!), costMicros: cost[i]! * 10_000, conversions: conv[i]! }));
-    };
     const cities = share(home, "city", NL_CITIES.map(([code, weight]) => ({ code, name: NL_GEO.gemeenten.get(code)!.name, weight })));
     const provinces = new Map<string, RemoteGeo>();
     for (const c of cities) {
@@ -151,18 +188,29 @@ export function createDemoAdapter(account: DemoAccount, now: () => Date = () => 
           return { date, level, ...place, impressions: imp[i]!, clicks: clk[i]!, costMicros: cost[i]! * 10_000, conversions: conv[i]! };
         });
       };
-      if (isDutch(account)) { out.push(...dutch(date, spread("country", Object.entries(COUNTRIES_NL), total))); continue; }
+      if (isDutch(account)) { out.push(...dutch(spread("country", Object.entries(COUNTRIES_NL), total))); continue; }
       const countries = spread("country", Object.entries(COUNTRIES), total);
       const tr = countries.find((c) => c.code === "TR")!;
       const regions = spread("region", Object.entries(POPULATION).sort(([a], [b]) => a.localeCompare(b)), { ...tr, cost: tr.costMicros / 10_000 });
       // Gerçek Meta davranışı: bölge kırılımında dönüşüm yok.
-      out.push(...countries, ...regions.map((r) => (platform === "meta" ? { ...r, conversions: null } : r)));
+      out.push(...countries, ...regions.map((r) => (platform === "meta" ? { ...r, conversions: null } : r)), ...(platform === "google" ? turkishDistricts(regions) : []));
     }
     return out.filter((r) => r.impressions || r.clicks || r.costMicros || r.conversions);
   }
 
+  /** Kelimelerin toplamı = arama kampanyalarının o günkü toplamı. */
+  function keywords(from: string, to: string): RemoteKeyword[] {
+    const search = new Set(templates.filter((t) => t.objective === "SEARCH").map((t) => t.id)), words = KEYWORDS[isDutch(account) ? "nl" : "tr"];
+    return daily(from, to).filter((r) => search.has(r.campaignExternalId)).flatMap((r) => {
+      const w = words.map((k, i) => (1 / (i + 1.5)) * (0.7 + 0.6 * rnd(externalId, k)) * (0.8 + 0.4 * rnd(externalId, k, r.date)));
+      const [imp, clk, cost, conv] = [split(r.impressions, w), split(r.clicks, w), split(r.costMicros / 10_000, w), split(r.conversions, w)];
+      return words.map((keyword, i) => ({ date: r.date, keyword, impressions: imp[i]!, clicks: Math.min(clk[i]!, imp[i]!), costMicros: cost[i]! * 10_000, conversions: conv[i]! }));
+    });
+  }
+
   return {
     platform,
+    ...(platform === "google" ? { fetchKeywords: async (_id: string, r: { from: string; to: string }) => mergeKeywords(keywords(r.from, r.to)) } : {}),
     listAccounts: async () => [{ externalId, name: account.name, currency: account.currency, timezone: account.timezone }],
     fetchCampaigns: async () => templates.map((t): RemoteCampaign => ({
       externalId: t.id, name: t.name, status: t.paused ? "paused" : "active", objective: t.objective,

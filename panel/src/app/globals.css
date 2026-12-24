@@ -2,38 +2,95 @@
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/bricolage-grotesque";
 
-/* Digitalization Solutions paleti (digitalizationsolutions.eu). Altın yalnızca ana eylem, seçim ve asıl veri içindir. */
-@theme {
+@custom-variant gunduz (&:where([data-tema="gunduz"] *));
+
+/*
+ * Digitalization Solutions paleti (digitalizationsolutions.eu). Altın yalnızca ana eylem, seçim ve asıl veri içindir.
+ * Buradaki değerler gece temasıdır; gündüz karşılıkları aşağıda [data-tema="gunduz"] içinde. İkisi birlikte değişir (tests/tema.test.ts).
+ */
+@theme static {
   --font-sans: "DM Sans Variable", "Segoe UI", sans-serif;
   --font-baslik: "Bricolage Grotesque Variable", "DM Sans Variable", sans-serif;
-  --color-zemin: #090b0f;
-  --color-yuzey: #101319;
-  --color-yuzey-2: #191d25;
+  --color-zemin: #162038;
+  --color-yuzey: #212e4d;
+  --color-yuzey-2: #2b395c;
   --color-murekkep: #f4f1ea;
-  --color-soluk: #a6a9b2;
-  --color-cizgi: #262a32;
+  --color-soluk: #b6becf;
+  --color-cizgi: #3e4c6f;
+  /* Giriş alanı ve seçim kutusu kenarı: zeminle en az 3:1. */
+  --color-kenar: #7d8bac;
+  /* ana: yazı, bağlantı, çizgi. ana-dolgu: altın düğme zemini; gündüz ikisi ayrışır, açık altın yazıda okunmaz. */
   --color-ana: #d6af5b;
   --color-ana-koyu: #f0d496;
-  --color-ana-acik: #262116;
+  --color-ana-acik: #403d42;
+  --color-ana-dolgu: #d6af5b;
+  --color-ana-dolgu-2: #f0d496;
+  --color-ana-kenar: transparent;
   --color-ana-ustu: #14110a;
   --color-gok: #a4b7dd;
-  --color-iyi: #7cc496;
-  --color-iyi-acik: #14231b;
+  --color-iyi: #83cc9d;
+  --color-iyi-acik: #1f403f;
   --color-uyari: #eba46a;
-  --color-uyari-acik: #2a1d13;
-  --color-hata: #f08a7c;
-  --color-hata-acik: #2d1715;
+  --color-uyari-acik: #43363c;
+  --color-hata: #f59a8d;
+  --color-hata-acik: #4a3140;
+  --color-perde: rgb(6 10 20 / 0.62);
+  --shadow-acilir: 0 16px 32px -8px var(--golge), 0 4px 10px -4px var(--golge);
   --radius-kart: 8px;
   --ease-cikis: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-hareket: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
-html { color-scheme: dark; scrollbar-color: #3a404c transparent; }
+/* Harita ve platform renkleri dataviz doğrulayıcısından geçti; yüzey rengi değişirse yeniden doğrulanır. */
+:root {
+  color-scheme: dark;
+  --zemin-ust: #14213d; --zemin-alt: #2a251d; --golge: rgb(4 8 18 / 0.5); --kaydirma: #56658a;
+  --harita-1: #80693a; --harita-2: #a08244; --harita-3: #bd9a4d; --harita-4: #dbb964; --harita-5: #f7e3b0;
+  --harita-sifir: #46536f; --harita-bos: #2c3a5a; --harita-cizgi: #4d5b7c; --harita-sinir: #95a1bd; --harita-zemin: #243252; --harita-zemin-cizgi: #34436a;
+  --p-google: #297dcb; --p-meta: #d98748; --p-tiktok: #b65d8c; --p-linkedin: #3fb2a6; --p-ai: #a588f6;
+}
+
+[data-tema="gunduz"] {
+  color-scheme: light;
+  --color-zemin: #f3f2ec;
+  --color-yuzey: #ffffff;
+  --color-yuzey-2: #f1f3f7;
+  --color-murekkep: #101b30;
+  --color-soluk: #515a6b;
+  --color-cizgi: #d8dae0;
+  --color-kenar: #7f8592;
+  --color-ana: #7d5a12;
+  --color-ana-koyu: #5f430a;
+  --color-ana-acik: #faf0d6;
+  --color-ana-dolgu: #d6af5b;
+  --color-ana-dolgu-2: #c99f47;
+  --color-ana-kenar: #a37c2c;
+  --color-ana-ustu: #14110a;
+  --color-gok: #3f5f9f;
+  --color-iyi: #1c7040;
+  --color-iyi-acik: #e2f3e8;
+  --color-uyari: #8f4a0c;
+  --color-uyari-acik: #fcecd9;
+  --color-hata: #b02f25;
+  --color-hata-acik: #fce7e4;
+  --color-perde: rgb(16 27 48 / 0.45);
+  --zemin-ust: #e9eef8; --zemin-alt: #f8f1dd; --golge: rgb(16 27 48 / 0.16); --kaydirma: #b3b9c6;
+  /* Açık zeminde az → çok = açık → koyu. */
+  --harita-1: #d2ac57; --harita-2: #b8903a; --harita-3: #9b7527; --harita-4: #805e1a; --harita-5: #64470e;
+  --harita-sifir: #cfd5e0; --harita-bos: #eef0f5; --harita-cizgi: #b7bdc9; --harita-sinir: #6b7486; --harita-zemin: #f7f8fa; --harita-zemin-cizgi: #dde0e7;
+  --p-google: #3863ad; --p-meta: #cf7943; --p-tiktok: #99416c; --p-linkedin: #179586; --p-ai: #9987de;
+}
+
+html { scrollbar-color: var(--kaydirma) transparent; }
+/* Tema değişirken renk geçişleri kapalı: her öğe ayrı sürede solmasın, sayfa tek seferde dönsün. */
+[data-tema-gecis] *, [data-tema-gecis] *::before, [data-tema-gecis] *::after { transition: none !important; }
 @layer base { * { scrollbar-width: thin; } }
 body { background: var(--color-zemin); color: var(--color-murekkep); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+/* Sayfa zemini: laciverttan (gündüz açık maviden) hafif altına. Ayrı katman, kaydırırken yeniden boyanmaz. */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(160deg, var(--zemin-ust), var(--color-zemin) 50%, var(--zemin-alt)); }
 h1, h2 { font-family: var(--font-baslik); letter-spacing: -0.015em; text-wrap: balance; }
 .sayi { font-variant-numeric: tabular-nums; }
-::selection { background: var(--color-ana); color: var(--color-ana-ustu); }
+::selection { background: var(--color-ana-dolgu); color: var(--color-ana-ustu); }
 :focus-visible { outline: 2px solid var(--color-ana); outline-offset: 2px; }
 summary { cursor: pointer; }
 

@@ -119,6 +119,15 @@ it("ilçe ve mahalle satırı üst birimlerini taşır", async () => {
   expect(Object.fromEntries(postal.rows.map((r) => [r.code, [r.parents, r.place]]))).toEqual({ "NL-3011": [["GM0599", "NL-ZH"], "Rotterdam"], "?NL:Bilinmeyen": [[], null] });
 });
 
+it("Türkiye ilçesi ilini taşır; ilçesi belirsiz kaydın da ili bilinir", async () => {
+  const c = await makeCustomer(db, { name: "Türkiye" });
+  const [acct] = await db.insert(t.adAccounts).values({ customerId: c.id, platform: "google", currency: "TRY", externalId: "tr-1", name: "TR", source: "demo" }).returning();
+  const codes = ["TR-34-kadikoy", "?TR-34:İstanbul (ilçesi belirsiz)", "?TR:Bilinmeyen"];
+  await db.insert(t.geoMetrics).values(codes.map((code) => ({ adAccountId: acct!.id, date: range.to, level: "city" as const, code, name: code, impressions: 10, clicks: 1, costMicros: TL, conversions: 0 })));
+  const { rows } = await getGeo({ ...scope(), customerId: c.id }, "city");
+  expect(codes.map((code) => { const r = rows.find((x) => x.code === code)!; return [r.parents, r.place]; })).toEqual([[["TR-34"], "İstanbul"], [["TR-34"], "İstanbul"], [[], null]]);
+});
+
 it("başka müşterinin verisi hiçbir sorguda görünmez", async () => {
   const s = scope();
   const all = JSON.stringify(await Promise.all([getTotals(s), getDaily(s), getPlatformSplit(s), getCampaigns(s), getGeo(s, "region"), getAccounts(a, true), getCurrencies(a, range)]));

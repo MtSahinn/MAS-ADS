@@ -5,7 +5,8 @@ import { requireAdmin } from "@/lib/auth/session";
 const NAV = [
   { href: "/admin", label: "Özet", exact: true, also: ["/admin/panel/"] },
   { href: "/admin/musteriler", label: "Müşteriler" },
-  { href: "/admin/baglantilar", label: "Bağlantılar" },
+  { href: "/admin/paylasimlar", label: "Paylaşımlar" },
+  { href: "/admin/hesaplar", label: "Bağlı hesaplar", also: ["/admin/baglantilar"] },
 ];
 
 /** Düzen sayfayı korumaz; her yönetici sayfası requireAdmin'i ayrıca çağırır. */

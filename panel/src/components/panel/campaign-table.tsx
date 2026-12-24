@@ -5,11 +5,12 @@ import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
 import { setCampaignBudgetAction, setCampaignStatusAction } from "@/app/panel/actions";
 import { Badge, Button, Field, Notice } from "@/components/ui";
-import { PLATFORM_LABEL } from "@/lib/ads/platforms";
+import { Bilgi } from "@/components/ui/bilgi";
+import { isReadOnly, PLATFORM_LABEL } from "@/lib/ads/platforms";
 import type { ActionResult } from "@/lib/contracts";
 import type { CampaignStatus } from "@/lib/db/schema";
 import { DASH, formatMetric, formatMicros, parseMoneyToMicros } from "@/lib/reports/format";
-import { METRIC, type MetricKey } from "@/lib/reports/metrics";
+import { METRIC, METRIC_INFO, type MetricKey } from "@/lib/reports/metrics";
 import type { CampaignRow } from "@/lib/reports/types";
 
 type Sort = { key: "name" | "status" | "dailyBudgetMicros" | MetricKey; desc: boolean };
@@ -41,14 +42,18 @@ export function CampaignTable({ rows, currency, manage }: { rows: CampaignRow[];
     });
   }, [rows, sort]);
 
-  const head = (key: Sort["key"], label: string, right = true) => {
-    const on = sort.key === key;
+  const head = (key: Sort["key"], label: string, right = true, info?: MetricKey) => {
+    const on = sort.key === key, arrow = <span aria-hidden="true" className="w-3 text-center">{on ? (sort.desc ? "↓" : "↑") : ""}</span>;
     return (
-      <th key={key} scope="col" aria-sort={on ? (sort.desc ? "descending" : "ascending") : undefined} className={`p-0 font-medium ${key === "name" ? "sticky left-0 z-10 bg-yuzey" : ""}`}>
+      <th key={key} scope="col" abbr={label} aria-sort={on ? (sort.desc ? "descending" : "ascending") : undefined} className={`p-0 font-medium ${key === "name" ? "sticky left-0 z-10 bg-yuzey" : ""}`}>
+        {/* Açıklama düğmesi sıralama düğmesinin içinde değil, yanındadır; ok bu yüzden adın soluna geçer. */}
+        <div className={`flex items-center ${info ? "pr-2" : ""}`}>
         <button type="button" onClick={() => setSort({ key, desc: on ? !sort.desc : key !== "name" && key !== "status" })}
-          className={`flex min-h-10 w-full items-center gap-1 pr-2 whitespace-nowrap -outline-offset-2 hover:text-murekkep ${key === "name" ? "pl-5" : "pl-2"} ${right ? "justify-end" : ""} ${on ? "text-murekkep" : ""}`}>
-          {label}<span aria-hidden="true" className="w-3 text-center">{on ? (sort.desc ? "↓" : "↑") : ""}</span>
+          className={`flex min-h-10 w-full items-center gap-1 whitespace-nowrap -outline-offset-2 hover:text-murekkep ${info ? "pr-1.5" : "pr-2"} ${key === "name" ? "pl-5" : "pl-2"} ${right ? "justify-end" : ""} ${on ? "text-murekkep" : ""}`}>
+          {info && arrow}{label}{!info && arrow}
         </button>
+        {info && <Bilgi label={METRIC[info].label}>{METRIC_INFO[info]}</Bilgi>}
+        </div>
       </th>
     );
   };
@@ -60,7 +65,7 @@ export function CampaignTable({ rows, currency, manage }: { rows: CampaignRow[];
           <thead className="border-b border-cizgi text-xs text-soluk">
             <tr>
               {head("name", "Kampanya", false)}{head("status", "Durum", false)}{head("dailyBudgetMicros", "Günlük bütçe")}
-              {METRICS.map((k) => head(k, SHORT[k] ?? METRIC[k].label))}
+              {METRICS.map((k) => head(k, SHORT[k] ?? METRIC[k].label, true, k))}
               {manage && <th scope="col" className="px-3 text-right font-medium"><span className="sr-only">İşlemler</span></th>}
             </tr>
           </thead>
@@ -76,12 +81,12 @@ export function CampaignTable({ rows, currency, manage }: { rows: CampaignRow[];
                   <td className={`px-2 whitespace-nowrap ${c.status === "active" ? "" : "text-soluk"}`}><span aria-hidden="true" className={`mr-2 inline-block size-1.5 rounded-full align-middle ${STATUS[c.status].dot}`} />{STATUS[c.status].label}</td>
                   <td className="sayi px-2 text-right whitespace-nowrap">
                     {c.dailyBudgetMicros === null ? DASH : formatMicros(c.dailyBudgetMicros, currency)}
-                    {(c.budgetShared || c.dailyBudgetMicros === null) && <span className="block text-xs text-soluk">{c.budgetShared ? "Ortak bütçe" : "Reklam seti düzeyinde"}</span>}
+                    {(c.budgetShared || (c.dailyBudgetMicros === null && !isReadOnly(c))) && <span className="block text-xs text-soluk">{c.budgetShared ? "Ortak bütçe" : "Reklam seti düzeyinde"}</span>}
                   </td>
                   {METRICS.map((k) => <td key={k} className="sayi px-2 text-right whitespace-nowrap">{formatMetric(c[k], METRIC[k].kind, currency)}</td>)}
                   {manage && (
                     <td className="py-1.5 pr-5 pl-1">
-                      {c.status !== "removed" && (
+                      {c.status !== "removed" && !isReadOnly(c) && (
                         <div className="flex justify-end gap-1">
                           {block === null && <Button variant="ghost" className="px-3" aria-label={`${c.name}: bütçeyi değiştir`} onClick={() => { setDialog({ kind: "budget", row: c }); }}>Bütçe</Button>}
                           <Button variant="ghost" className="w-20 px-3" aria-label={`${c.name}: ${c.status === "active" ? "duraklat" : "başlat"}`} onClick={() => { setDialog({ kind: "status", row: c }); }}>{c.status === "active" ? "Duraklat" : "Başlat"}</Button>
@@ -128,7 +133,7 @@ function ManageDialog({ kind, row, currency, manage, onClose }: { kind: "status"
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { if (!pending) setOpen(o); }} onOpenChangeComplete={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
-      <Dialog.Backdrop className="perde fixed inset-0 z-40 bg-black/60" />
+      <Dialog.Backdrop className="perde fixed inset-0 z-40 bg-perde" />
       <Dialog.Popup className="pencere fixed top-1/2 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-kart)] border border-cizgi bg-yuzey p-6 outline-none">
       <form onSubmit={submit} noValidate>
         <Dialog.Title className="text-xl font-semibold">{kind === "budget" ? "Günlük bütçeyi değiştir" : next === "paused" ? "Kampanya duraklatılsın mı?" : "Kampanya başlatılsın mı?"}</Dialog.Title>

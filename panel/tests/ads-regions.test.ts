@@ -1,10 +1,11 @@
+import fs from "node:fs";
 import { describe, expect, test } from "vitest";
 import { createDemoAdapter } from "@/lib/ads/demo";
-import { mergeGeo, normalizeCountry, normalizeRegion } from "@/lib/ads/regions";
+import { mergeGeo, normalizeCity, normalizeCountry, normalizeRegion } from "@/lib/ads/regions";
 import nl from "@/lib/geo/nl.json";
-import turkey from "@/lib/geo/turkey.json";
+import turkey from "@/lib/geo/tr.json";
 
-const provinces = turkey.locations as { code: string; name: string }[];
+const provinces = turkey.provinces.map(([code, name]) => ({ code: code!, name: name! }));
 const ascii = (s: string) => s.replace(/ı/g, "i").replace(/İ/g, "I").normalize("NFD").replace(/\p{M}/gu, "");
 
 test("81 ilin tümü her yazımda eşleşir", () => {
@@ -41,6 +42,26 @@ test("Hollanda listesi tutarlı: her posta kodu ve Google yeri var olan bir ilç
   expect(postcodes.filter(([pc, [gm, name]]) => !/^\d{4}$/.test(pc) || !known.has(gm) || !name)).toEqual([]);
   expect(Object.values(nl.google).filter((gm) => !known.has(gm))).toEqual([]);
 });
+test("Türkiye: 973 ilçe doğru ilde, çizim ile liste aynı", () => {
+  const map = JSON.parse(fs.readFileSync("public/maps/tr.json", "utf8")) as Record<"provinces" | "districts", { code: string; name: string; parent?: string; path: string; box: number[] }[]>;
+  expect(map.provinces.map((p) => [p.code, p.name])).toEqual(turkey.provinces);
+  expect(map.districts.map((d) => [d.code, d.name, d.parent])).toEqual(turkey.districts);
+  expect(new Set(map.districts.map((d) => d.code)).size).toBe(973);
+  expect([...map.provinces, ...map.districts].filter((s) => !/^M-?\d/.test(s.path) || s.path.length < 20 || !(s.box[2]! > 0 && s.box[3]! > 0))).toEqual([]);
+  const count = (il: string) => map.districts.filter((d) => d.parent === il).length;
+  expect(["TR-34", "TR-06", "TR-35", "TR-07", "TR-16"].map(count)).toEqual([39, 25, 30, 19, 17]);
+  expect(map.provinces.filter((p) => count(p.code) < 3)).toEqual([]);
+  // Aynı adlı ilçeler kendi illerinde
+  expect(map.districts.filter((d) => d.name === "Yenişehir").map((d) => d.parent)).toEqual(["TR-16", "TR-21", "TR-33"]);
+  const known = new Set(map.districts.map((d) => d.code));
+  expect(Object.values(turkey.google).filter((c) => !known.has(c))).toEqual([]);
+});
+test.each([
+  ["1", "Beylikduzu,Istanbul,Turkiye", "TR-34-beylikduzu"], ["1", "Silivri,Silivri,Istanbul,Turkiye", "TR-34-silivri"], ["1", "Of,Trabzon,Turkiye", "TR-61-of"], ["1", "Bolu,Bolu,Turkiye", "TR-14-merkez"],
+  ["1", "Isparta Merkez,Isparta,Turkiye", "TR-32-merkez"], ["1", "Nilufer,Nilufer,Osmangazi,Bursa,Turkiye", "TR-16-nilufer"], ["1", "Edremit,Van,Turkiye", "TR-65-edremit"],
+  ["9197690", "Beylikduzu,Istanbul,Turkiye", "TR-34-beylikduzu"], ["9213730", "Maslak,Istanbul,Turkiye", "TR-34-sariyer"],
+  ["1", "Istanbul,Istanbul,Turkiye", "?TR-34:İstanbul (ilçesi belirsiz)"], ["1", "29 Ekim,Ankara,Turkiye", "?TR-06:29 Ekim, Ankara"], ["1", "Bilinmez,Turkiye", "?TR:Bilinmez"],
+])("Google konumu %s %s → %s", (id, canonical, code) => expect(normalizeCity({ id, name: canonical.split(",")[0]!, canonical, country: "TR" }).code).toBe(code));
 test("birleştirme: null + null null kalır", () => {
   const r = (code: string, conversions: number | null) => ({ date: "2026-12-01", level: "region" as const, code, name: code, impressions: 1, clicks: 1, costMicros: 1, conversions });
   expect(mergeGeo([r("a", null), r("a", null), r("b", 1), r("b", 2)]).map((x) => [x.impressions, x.conversions])).toEqual([[2, null], [2, 3]]);
@@ -79,6 +100,15 @@ describe("demo", () => {
       expect(sum(region)).toBe(sum(country.filter((c) => c.code === "TR")));
     }
     expect(new Set(region.map((r) => r.code)).size).toBe(81);
+    // İlçe yalnızca Google'dadır; büyük illerin ilçeleri (belirsiz pay dahil) il satırına, tümü Türkiye'ye eşittir.
+    const city = geo.filter((g) => g.level === "city");
+    if (p !== "google") expect(city).toEqual([]);
+    else for (const k of ["impressions", "costMicros"] as const) {
+      const sum = (rows: typeof geo) => rows.reduce((n, r) => n + r[k], 0), of = (rows: typeof geo, il: string) => sum(rows.filter((r) => r.code.includes(il)));
+      expect(sum(city)).toBe(sum(region));
+      for (const il of ["TR-34", "TR-06", "TR-63"]) expect(of(city, il)).toBe(of(region, il));
+      expect(city.some((r) => r.code === "TR-34-kadikoy") && city.some((r) => r.code.startsWith("?TR-34:"))).toBe(true);
+    }
     expect(region.every((r) => (p === "meta" ? r.conversions === null : r.conversions !== null))).toBe(true);
     expect(geo.every((r) => r.clicks <= r.impressions)).toBe(true);
   });

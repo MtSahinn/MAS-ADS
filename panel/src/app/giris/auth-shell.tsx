@@ -1,11 +1,12 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
+import { ThemeToggle } from "@/components/panel/theme-toggle";
+import { Logo } from "@/components/ui/logo";
 
 /** Giriş, şifre sıfırlama, şifre değiştirme ve çıkış sayfalarının ortak düzeni. */
 export function AuthShell({ title, description, children, footer }: { title: string; description?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
-      <Image src="/logo.png" alt="Digitalization Solutions" width={195} height={44} priority className="mb-10 h-11 w-auto self-start" />
+      <div className="mb-10 flex items-center justify-between gap-4"><Logo className="h-11" /><ThemeToggle /></div>
       <div>
         <h1 className="text-3xl font-semibold">{title}</h1>
         {description && <p className="mt-1 text-sm text-soluk">{description}</p>}

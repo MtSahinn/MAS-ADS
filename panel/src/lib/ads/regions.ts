@@ -1,6 +1,6 @@
 import type { RemoteGeo } from "@/lib/contracts";
 import netherlands from "@/lib/geo/nl.json";
-import turkey from "@/lib/geo/turkey.json";
+import turkey from "@/lib/geo/tr.json";
 
 /** Türkçe harf, büyük/küçük harf, aksan ve noktalama farklarını siler: "İSTANBUL" = "istanbul" = "Istanbul". */
 function words(s: string): string[] {
@@ -9,7 +9,8 @@ function words(s: string): string[] {
 const NOISE = new Set(["province", "of", "ili", "il", "vilayeti", "city", "buyuksehir", "belediyesi", "turkey", "turkiye", "turkei", "tr"]);
 const key = (s: string) => words(s).filter((w) => !NOISE.has(w)).join("");
 
-const PROVINCES = (turkey.locations as { code: string; name: string }[]).map(({ code, name }) => ({ code, name }));
+const tr = turkey as unknown as { provinces: [code: string, name: string][]; districts: [code: string, name: string, province: string][]; google: Record<string, string> };
+const PROVINCES = tr.provinces.map(([code, name]) => ({ code, name }));
 const BY_CODE = new Map(PROVINCES.map((p) => [p.code, p]));
 const BY_KEY = new Map(PROVINCES.map((p) => [key(p.name), p]));
 const ALIASES: Record<string, string> = {
@@ -17,6 +18,14 @@ const ALIASES: Record<string, string> = {
   izmit: "TR-41", adapazari: "TR-54", antakya: "TR-31", dersim: "TR-62", surfa: "TR-63",
 };
 for (const [alias, code] of Object.entries(ALIASES)) BY_KEY.set(alias, BY_CODE.get(code)!);
+
+const DISTRICT = new Map(tr.districts.map(([code, name, province]) => [code, { code, name, province }]));
+export const TR_GEO = { provinces: new Map(tr.provinces), districts: DISTRICT };
+const DISTRICT_BY_KEY = new Map([...DISTRICT.values()].flatMap((d) => {
+  // Merkez ilçesi olan ilde "Bolu" kenti Bolu Merkez'dir.
+  const names = d.code.endsWith("-merkez") ? [d.name, BY_CODE.get(d.province)!.name] : [d.name];
+  return names.map((n) => [`${d.province}|${words(n).join("")}`, d] as const);
+}));
 
 const nl = netherlands as unknown as {
   provinces: [code: string, name: string][]; gemeenten: [code: string, name: string, province: string][];
@@ -31,7 +40,7 @@ export const NL_GEO = { gemeenten: GEMEENTE, postcodes: nl.postcodes };
 
 export type Place = { code: string; name: string };
 const UNKNOWN = "Bilinmeyen";
-/** Eşleşmeyen: "?:<ad>"; ülkesi biliniyorsa "?TR:<ad>". */
+/** Eşleşmeyen: "?:<ad>"; ülkesi biliniyorsa "?TR:<ad>", ili de biliniyorsa "?TR-34:<ad>". */
 const unmatched = (raw: string | null | undefined, country = ""): Place => {
   const name = raw?.trim() || UNKNOWN;
   return { code: `?${country}:${name}`, name };
@@ -54,9 +63,21 @@ export type GoogleTarget = { id: string; name: string; canonical: string | null;
 /** Üst birimiyle birlikte ad: aynı adlı ilçeler (ör. iki "Merkez") birbirine karışmasın. */
 const longName = (g: GoogleTarget) => [...new Set((g.canonical ?? g.name).split(",").slice(0, -1).map((s) => s.trim()))].join(", ") || g.name;
 
+/**
+ * Google'ın Türkiye konumu → ilçe. Önce numara, listede olmayan yeni kayıtlarda ad: "Beylikduzu,Istanbul,Turkiye".
+ * "Istanbul,Istanbul,Turkiye" tek bir ilçe değildir; ili korunur, ilçesi belirsiz kalır: "?TR-34:<ad>".
+ */
+function turkishCity(g: GoogleTarget): Place {
+  const parts = (g.canonical ?? "").split(",").slice(0, -1), province = BY_KEY.get(key(parts.pop() ?? ""));
+  const d = DISTRICT.get(tr.google[g.id] ?? "") ?? parts.map((n) => DISTRICT_BY_KEY.get(`${province?.code}|${words(n).join("")}`)).find(Boolean);
+  if (d) return { code: d.code, name: d.name };
+  return province && key(g.name) === key(province.name) ? unmatched(`${province.name} (ilçesi belirsiz)`, province.code) : unmatched(longName(g), province?.code ?? "TR");
+}
+
 /** country: Google yeri bildirmese de satırın ülkesi bilinir. */
 export function normalizeCity(g: GoogleTarget | undefined, country?: string | null): Place {
   if (!g) return unmatched(null, country ?? "");
+  if (g.country === "TR") return turkishCity(g);
   const gm = g.country === "NL" ? GEMEENTE.get(nl.google[g.id] ?? "") : undefined;
   return gm ? { code: gm.code, name: gm.name } : unmatched(longName(g), g.country ?? "");
 }

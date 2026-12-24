@@ -9,6 +9,7 @@ const ACTIONS: Record<string, string> = {
   "customer.activate": "Müşteri etkinleştirildi", "customer.deactivate": "Müşteri pasife alındı", "customer.password_reset": "Yönetici geçici şifre verdi",
   "campaign.pause": "Kampanya duraklatıldı", "campaign.activate": "Kampanya başlatıldı", "campaign.budget": "Kampanya bütçesi değiştirildi",
   "account.link": "Reklam hesabı bağlandı", "account.unlink": "Reklam hesabı kaldırıldı", "account.sync": "Hesap verileri güncellendi",
+  "social.link": "Paylaşım hesabı bağlandı", "social.unlink": "Paylaşım hesabı kaldırıldı", "social.sync": "Paylaşımlar güncellendi",
   "connection.create": "Platform bağlantısı eklendi", "connection.delete": "Platform bağlantısı silindi", "admin.create": "Yönetici oluşturuldu",
 };
 export const actionLabel = (action: string) => ACTIONS[action] ?? action;

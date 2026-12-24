@@ -47,27 +47,35 @@ export async function addDemoAccount(_: FormState, form: FormData): Promise<Form
   return r.ok ? done("Demo hesap eklendi ve örnek veriler yüklendi.") : fail(r.error);
 }
 
-const metaSchema = z.object({
+/** LinkedIn token'ı üretildikten 60 gün sonra biter; tarih, süresi dolmadan panelde görünsün diye saklanır. */
+const LINKEDIN_DAYS = 60;
+const tokenSchema = z.object({
+  platform: z.enum(["meta", "linkedin", "ai"], "Platform seçin."),
   label: z.string().trim().min(2, "Bağlantıya bir ad verin.").max(80, "Ad en fazla 80 karakter olabilir."),
-  token: z.string().trim().min(20, "Token eksik görünüyor.").max(1000, "Token çok uzun.").regex(/^[\w|.-]+$/, "Token geçersiz karakter içeriyor."),
+  token: z.string().trim().min(20, "Token veya anahtar eksik görünüyor.").max(2048, "Token çok uzun.").regex(/^[\w|.~+/=-]+$/, "Token geçersiz karakter içeriyor."),
 });
-export async function addMetaSystemToken(_: FormState, form: FormData): Promise<FormState> {
+export async function addToken(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireAdmin();
-  const p = parse(metaSchema, form);
+  const p = parse(tokenSchema, form);
   if (!p.data) return fail(p.error);
+  const { platform, label, token } = p.data;
   if (!process.env.ENCRYPTION_KEY) return fail("ENCRYPTION_KEY tanımlı değil; token güvenle saklanamaz.");
-  const credential = { accessToken: p.data.token, kind: "system" as const };
-  try { await adapterFor("meta", credential).listAccounts(); } catch (e) {
-    await audit({ userId: user.id, action: "connection.create", target: "meta", details: { method: "system-token" }, success: false });
+  const credential = platform === "meta" ? { accessToken: token, kind: "system" as const } : { accessToken: token };
+  const method = platform === "meta" ? "system-token" : "token";
+  try { await adapterFor(platform, credential).listAccounts(); } catch (e) {
+    await audit({ userId: user.id, action: "connection.create", target: platform, details: { method }, success: false });
     return fail(errorText(e));
   }
-  const id = await saveCredential("meta", p.data.label, credential, null);
-  await audit({ userId: user.id, action: "connection.create", target: id, details: { platform: "meta", method: "system-token" } });
-  return done("Token doğrulandı ve şifreli olarak kaydedildi.");
+  const id = await saveCredential(platform, label, credential, platform === "linkedin" ? new Date(Date.now() + LINKEDIN_DAYS * 86_400_000) : null);
+  await audit({ userId: user.id, action: "connection.create", target: id, details: { platform, method } });
+  return done("Doğrulandı ve şifreli kaydedildi. Hesapları atamak için bağlantının yanındaki “Hesapları listele” düğmesini kullanın.");
 }
 
 const linkSchema = z.object({
-  credentialId: uuid("Bağlantı bulunamadı."), externalId: z.string().regex(/^\d{1,25}$/, "Hesap kimliği geçersiz."), customerId: uuid("Müşteri seçin."),
+  credentialId: uuid("Bağlantı bulunamadı."),
+  // ChatGPT Ads kimliği harf içerir (adacct_…). Biçim yalnızca ön elemedir; kimlik aşağıda platformun kendi listesinde aranır.
+  externalId: z.string().regex(/^[\w-]{1,100}$/, "Hesap kimliği geçersiz."),
+  customerId: uuid("Müşteri seçin."),
 });
 export async function linkAccount(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireAdmin();

@@ -1,7 +1,11 @@
-import { bigint, boolean, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export type Role = "admin" | "client";
-export type Platform = "google" | "meta" | "tiktok";
+/** ai: ChatGPT Ads. Google'ın yapay zekâ yerleşimleri Google Ads harcamasının içindedir, ayrıca bildirilmez. */
+export type Platform = "google" | "meta" | "tiktok" | "linkedin" | "ai";
+/** Reklam değil, kendi paylaşımların okunduğu ağ. */
+export type Network = "instagram" | "facebook";
+export type PostKind = "image" | "video" | "carousel" | "text";
 export type CampaignStatus = "active" | "paused" | "removed";
 export type AccountSource = "demo" | "live";
 /** city: ilçe/belediye. postal: posta kodu bölgesi. Yalnızca bu ayrıntıyı veren platformlarda dolar (Google). */
@@ -11,6 +15,7 @@ const id = () => uuid("id").primaryKey().defaultRandom();
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 /** Para her yerde mikro birimdir: 1 TL = 1.000.000 */
 const micros = (name: string) => bigint(name, { mode: "number" });
+const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
 
 export const customers = pgTable("customers", {
   id: id(),
@@ -129,7 +134,7 @@ export const geoMetrics = pgTable("geo_metrics", {
   adAccountId: uuid("ad_account_id").notNull().references(() => adAccounts.id, { onDelete: "cascade" }),
   date: date("date", { mode: "string" }).notNull(),
   level: text("level").$type<GeoLevel>().notNull(),
-  /** country: ISO 3166-1 (NL). region: ISO 3166-2 (NL-ZH). city: CBS belediye kodu (GM0599). postal: NL-3011. Eşleşmeyen: "?:<ham ad>" */
+  /** country: ISO 3166-1 (NL). region: ISO 3166-2 (NL-ZH). city: CBS belediye kodu (GM0599), Türkiye'de ilçe (TR-34-kadikoy). postal: NL-3011. Eşleşmeyen: "?:<ham ad>" */
   code: text("code").notNull(),
   name: text("name").notNull(),
   impressions: micros("impressions").notNull(),
@@ -138,6 +143,51 @@ export const geoMetrics = pgTable("geo_metrics", {
   /** null: platform bu kırılımda dönüşüm vermiyor (Meta bölge). 0 ile karıştırılmamalı. */
   conversions: doublePrecision("conversions"),
 }, (t) => [primaryKey({ columns: [t.adAccountId, t.date, t.level, t.code] })]);
+
+/** Arama ağı anahtar kelimeleri (şimdilik yalnızca Google). Eşleme türleri birleştirilir. */
+export const keywordMetrics = pgTable("keyword_metrics", {
+  adAccountId: uuid("ad_account_id").notNull().references(() => adAccounts.id, { onDelete: "cascade" }),
+  date: date("date", { mode: "string" }).notNull(),
+  keyword: text("keyword").notNull(),
+  impressions: micros("impressions").notNull(),
+  clicks: micros("clicks").notNull(),
+  costMicros: micros("cost_micros").notNull(),
+  conversions: doublePrecision("conversions").notNull(),
+}, (t) => [primaryKey({ columns: [t.adAccountId, t.date, t.keyword] })]);
+
+/** Paylaşımları okunan sayfa ve profiller. */
+export const socialAccounts = pgTable("social_accounts", {
+  id: id(),
+  customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  network: text("network").$type<Network>().notNull(),
+  externalId: text("external_id").notNull(),
+  name: text("name").notNull(),
+  source: text("source").$type<AccountSource>().notNull(),
+  credentialId: uuid("credential_id").references(() => platformCredentials.id, { onDelete: "set null" }),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  lastSyncError: text("last_sync_error"),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("social_accounts_network_ext").on(t.network, t.externalId), index("social_accounts_customer_idx").on(t.customerId)]);
+
+/** Sayılar paylaşımın ömür boyu toplamıdır, günlük değildir. null: ağ bu paylaşım için vermiyor; 0 ile karıştırılmamalı. */
+export const socialPosts = pgTable("social_posts", {
+  id: id(),
+  socialAccountId: uuid("social_account_id").notNull().references(() => socialAccounts.id, { onDelete: "cascade" }),
+  externalId: text("external_id").notNull(),
+  kind: text("kind").$type<PostKind>().notNull(),
+  caption: text("caption"),
+  permalink: text("permalink"),
+  publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+  /** Küçültülmüş kopya: ağların resim adresleri birkaç günde geçersiz olur. */
+  thumbnail: bytea("thumbnail"),
+  views: micros("views"),
+  reach: micros("reach"),
+  likes: micros("likes"),
+  comments: micros("comments"),
+  shares: micros("shares"),
+  saves: micros("saves"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("social_posts_account_ext").on(t.socialAccountId, t.externalId), index("social_posts_published").on(t.socialAccountId, t.publishedAt)]);
 
 export const auditLog = pgTable("audit_log", {
   id: id(),

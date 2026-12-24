@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AdsApiError } from "@/lib/ads/errors";
-import { consumeState, exchangeCode, isPlatform } from "@/lib/ads/oauth";
+import { consumeState, exchangeCode, isOAuthPlatform, purposeOf } from "@/lib/ads/oauth";
 import { PLATFORM_LABEL } from "@/lib/ads/platforms";
 import { saveCredential } from "@/lib/ads/registry";
 import { audit } from "@/lib/audit";
@@ -12,15 +12,17 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest, { params }: { params: Promise<{ platform: string }> }) {
   const user = await requireAdmin();
   const { platform } = await params;
-  if (!isPlatform(platform)) return new Response("Bulunamadı", { status: 404 });
+  if (!isOAuthPlatform(platform)) return new Response("Bulunamadı", { status: 404 });
+  const q = request.nextUrl.searchParams;
+  // Dönüş sayfası iki sabit adresten biridir; istekten gelen adres kullanılmaz.
+  const posts = platform === "meta" && purposeOf(q.get("state")) === "paylasim";
   // Adrese yalnızca sabit kodlar yazılır; platformdan gelen metin yansıtılmaz.
-  const back = (query: string) => NextResponse.redirect(`${APP_URL()}/admin/baglantilar?${query}&platform=${platform}`);
+  const back = (query: string) => NextResponse.redirect(`${APP_URL()}/admin/${posts ? "paylasimlar" : "baglantilar"}?${query}&platform=${platform}`);
   const fail = async (reason: string, code?: string | null) => {
     await audit({ userId: user.id, action: "connection.create", target: platform, details: { reason, ...(code ? { code } : {}) }, success: false });
     return back(`hata=${reason}`);
   };
 
-  const q = request.nextUrl.searchParams;
   if (!(await consumeState(platform, user.id, q.get("state")))) return fail("durum");
   const code = q.get("auth_code") ?? q.get("code");
   if (q.get("error") || !code) return fail("iptal");
@@ -29,10 +31,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const { credential, expiresAt } = await exchangeCode(platform, code);
     const date = new Date().toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" });
-    id = await saveCredential(platform, `${PLATFORM_LABEL[platform]} · ${date}`, credential, expiresAt);
+    id = await saveCredential(platform, `${posts ? "Meta paylaşımları" : PLATFORM_LABEL[platform]} · ${date}`, credential, expiresAt);
   } catch (e) {
     return fail("takas", e instanceof AdsApiError ? e.code : null);
   }
-  await audit({ userId: user.id, action: "connection.create", target: id, details: { platform, method: "oauth" } });
+  await audit({ userId: user.id, action: "connection.create", target: id, details: { platform, method: "oauth", ...(posts ? { purpose: "posts" } : {}) } });
   return back(`tamam=baglandi&baglanti=${id}`);
 }

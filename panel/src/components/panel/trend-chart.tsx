@@ -1,14 +1,15 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bilgi } from "@/components/ui/bilgi";
 import { formatDay, formatDayShort, formatMetric } from "@/lib/reports/format";
-import { METRIC, type MetricKey } from "@/lib/reports/metrics";
+import { METRIC, METRIC_INFO, type MetricKey } from "@/lib/reports/metrics";
 import type { DailyPoint } from "@/lib/reports/types";
 import { Segmented } from "./segmented";
 
 const KEYS: MetricKey[] = ["costMicros", "impressions", "clicks", "ctr", "conversions", "costPerConversion", "roas"];
 const SHORT: Partial<Record<MetricKey, string>> = { ctr: "CTR", costPerConversion: "Dönüşüm maliyeti", roas: "ROAS" };
-const MAIN = "#d6af5b", PREV = "#7d8391";
+const MAIN = "var(--color-ana)", PREV = "var(--harita-sinir)";
 type Point = { date: string; prevDate: string | null; value: number | null; prev: number | null };
 
 export function TrendChart({ current, previous, currency }: { current: DailyPoint[]; previous: DailyPoint[]; currency: string }) {
@@ -26,7 +27,10 @@ export function TrendChart({ current, previous, currency }: { current: DailyPoin
 
   return (
     <div>
-      <Segmented label="Grafik ölçüsü" value={metric} onChange={setMetric} options={KEYS.map((k) => ({ value: k, label: SHORT[k] ?? METRIC[k].label }))} />
+      <div className="flex items-center gap-3">
+        <div className="min-w-0"><Segmented label="Grafik ölçüsü" value={metric} onChange={setMetric} options={KEYS.map((k) => ({ value: k, label: SHORT[k] ?? METRIC[k].label }))} /></div>
+        <Bilgi label={label}>{METRIC_INFO[metric]}</Bilgi>
+      </div>
       <ul className="mt-4 mb-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-soluk">
         <li className="flex items-center gap-2"><span aria-hidden="true" className="h-0.5 w-4" style={{ background: MAIN }} />Seçilen dönem</li>
         <li className="flex items-center gap-2"><span aria-hidden="true" className="h-0.5 w-4" style={{ background: PREV }} />Önceki dönem</li>
