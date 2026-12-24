@@ -16,6 +16,7 @@ Panel bilgisayarınızda çalışıyor, yayında değil. **Google Ads ve Meta Ad
 | Paylaşımlar'ın en üstünde müşteri seçimi | Bitti. Liste, bağlı hesaplar ve formlar seçilen müşteriye göre değişir |
 | Bağlı hesaplar sayfası (üst menüde) | Bitti, yönetici ve müşteri girişiyle denendi |
 | Paylaşımlar: Instagram ve Facebook, küçük resimle | Demo hesapla denendi. **Gerçek hesap için ek Meta izni gerekiyor** |
+| Harita menüsü ve üst çubukta ortak müşteri seçimi | Bitti, tarayıcıda denendi. Seçim Özet, Harita, Paylaşımlar ve Bağlı hesaplar'da geçerlidir, tarayıcı kapansa da kalır |
 | Hollanda haritası: il, ilçe, mahalle | Bitti. Gerçek Google hesabınızdan 75 ilçe ve 79 posta kodu geldi, hepsi haritada yerini buldu |
 | Türkiye haritası: 81 il, 973 ilçe | Bitti, demo veriyle denendi. **Türkiye'den gerçek Google verisiyle denenmedi** |
 | Kampanya durdurma / başlatma, bütçe                  | Bütçe demo veriyle tarayıcıda denendi; durdurma ve başlatma testlerle doğrulandı |

@@ -11,6 +11,9 @@ import type { AccountStatus, CampaignRow, CurrencyOption, DailyPoint, GeoReport,
 /** Her sorgu müşteri ve para birimiyle sınırlıdır; farklı para birimleri hiçbir yerde toplanmaz. */
 export type Scope = { customerId: string; range: DateRange; currency: string; platform?: Platform | null };
 
+/** Harita bütün müşterileri de gösterebilir (customerId null). Yalnızca yönetici sayfası null verir. */
+export type GeoScope = Omit<Scope, "customerId"> & { customerId: string | null; source?: "live" | "demo" };
+
 const { adAccounts: acc, campaigns: camp, dailyMetrics: dm, geoMetrics: geo } = t;
 
 /** bigint toplamı PostgreSQL'de numeric (metin) döner; float8 2^53'e kadar tam sayıdır. */
@@ -85,9 +88,13 @@ function placeOf(code: string): { parents: string[]; place: string | null } {
   return gemeente.code === code ? { parents: [gemeente.province], place: province } : { parents: [gemeente.code, gemeente.province], place: gemeente.name };
 }
 
-export async function getGeo(s: Scope, level: GeoLevel): Promise<GeoReport> {
+export async function getGeo(s: GeoScope, level: GeoLevel): Promise<GeoReport> {
   const db = await getDb();
-  const where = and(accountScope(s), eq(geo.level, level), between(geo.date, s.range.from, s.range.to));
+  const where = and(
+    s.customerId === null ? undefined : eq(acc.customerId, s.customerId), eq(acc.currency, s.currency),
+    s.platform ? eq(acc.platform, s.platform) : undefined, s.source ? eq(acc.source, s.source) : undefined,
+    eq(geo.level, level), between(geo.date, s.range.from, s.range.to),
+  );
   const [rows, coverage] = await Promise.all([
     db.select({
       code: geo.code, name: sql<string>`max(${geo.name})`, costMicros: sum(geo.costMicros), impressions: sum(geo.impressions), clicks: sum(geo.clicks),

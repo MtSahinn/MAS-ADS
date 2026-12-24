@@ -10,10 +10,11 @@ import { Badge, buttonClass, Card, PageHeader } from "@/components/ui";
 import { Bilgi } from "@/components/ui/bilgi";
 import { PLATFORM_LABEL } from "@/lib/ads/platforms";
 import { requireAdmin } from "@/lib/auth/session";
+import { getCustomerChoice } from "@/lib/customer-choice";
 import { DASH, formatMetric, formatMicros, formatRange, formatStamp } from "@/lib/reports/format";
 import { METRIC_INFO } from "@/lib/reports/metrics";
 import { buildAttention, getOverview, type OverviewCustomer } from "@/lib/reports/overview";
-import { parseBusiness, parseFilters, previousRange, todayInIstanbul, type SearchParams } from "@/lib/reports/range";
+import { parseFilters, previousRange, todayInIstanbul, type SearchParams } from "@/lib/reports/range";
 import { getSpend } from "@/lib/reports/spend";
 
 export const metadata: Metadata = { title: "Özet" };
@@ -24,8 +25,9 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const today = todayInIstanbul(now);
   const params = await searchParams;
   const filters = parseFilters(params, today);
+  const { selected } = await getCustomerChoice();
   const [customers, { businesses, all, ...report }] = await Promise.all([
-    getOverview(filters.range, today), getSpend(filters.range, { businessId: parseBusiness(params), currency: filters.currency }),
+    getOverview(filters.range, today), getSpend(filters.range, { businessId: selected?.id ?? null, currency: filters.currency }),
   ]);
   const attention = buildAttention(customers, filters.range, now);
 
@@ -41,9 +43,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title="Özet" description={`${formatRange(filters.range)}. Karşılaştırma: ${formatRange(previousRange(filters.range))}.`} />
       {filters.notice && <p role="status" className="mb-4 text-sm text-uyari">{filters.notice}</p>}
-      {report.notFound && <p role="status" className="mb-4 text-sm text-uyari">Seçilen işletme bulunamadı, tüm işletmeler gösteriliyor.</p>}
-      <FilterFrame filters={{ ...filters, platform: null }} today={today} keep={{ isletme: report.selected?.id ?? null }} currencies={report.currencies.map((c) => c.currency)} currency={report.currency}
-        aside={<SpendBusinesses businesses={businesses} all={all} selected={report.selected?.id ?? null} />}
+      <FilterFrame filters={{ ...filters, platform: null }} today={today} currencies={report.currencies.map((c) => c.currency)} currency={report.currency}
+        aside={<SpendBusinesses businesses={businesses} all={all} />}
         below={(
         <div className="space-y-4 lg:space-y-6">
           <Card title={attention.length > 0 ? `İlgilenilmesi gerekenler (${attention.length})` : "İlgilenilmesi gerekenler"}>

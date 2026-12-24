@@ -7,12 +7,13 @@ import { decryptJson } from "@/lib/crypto";
 import { getAllAccounts, getCredentialPlatforms, getOwnAccounts, platformStates } from "@/lib/reports/accounts";
 import { freshDb, makeCustomer } from "./helpers/db";
 
-const web = vi.hoisted(() => ({ user: { id: "", role: "admin", customerId: null as string | null }, jobs: [] as (() => unknown)[] }));
+const web = vi.hoisted(() => ({ user: { id: "", role: "admin", customerId: null as string | null }, jobs: [] as (() => unknown)[], jar: new Map<string, string>() }));
 vi.mock("@/lib/auth/session", () => ({
   requireUser: async () => web.user,
   requireAdmin: async () => { if (web.user.role !== "admin") throw new Error("NOT_FOUND"); return web.user; },
 }));
 vi.mock("next/navigation", () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error("NOT_FOUND"); }, unstable_rethrow() {}, useRouter: () => ({}), usePathname: () => "/" }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (k: string) => (web.jar.has(k) ? { value: web.jar.get(k)! } : undefined), set: (k: string, v: string) => void web.jar.set(k, v) }) }));
 vi.mock("next/cache", () => ({ refresh() {}, revalidatePath() {} }));
 vi.mock("next/server", () => ({ after: (f: () => unknown) => void web.jobs.push(f) }));
 
@@ -26,6 +27,7 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("beklenmeyen dış istek"); }));
   db = await freshDb();
   web.jobs.length = 0;
+  web.jar.clear();
   a = (await makeCustomer(db, { name: "Birinci İşletme" })).id;
   b = (await makeCustomer(db, { name: "İkinci İşletme" })).id;
   const [admin] = await db.insert(t.users).values({ loginId: "ADM-1", email: "a@example.com", name: "A", role: "admin", passwordHash: "x" }).returning();
@@ -98,12 +100,29 @@ describe("sayfalar", () => {
     const { default: Admin } = await import("@/app/admin/hesaplar/page");
     const page = await html(await Admin());
     for (const s of ["GIZLI_NEDEN", "Verileri güncelle", `/admin/panel/${a}`, "/admin/baglantilar", "Rakip Sayfası", "Demo"]) expect(page).toContain(s);
+    const { chooseCustomerAction } = await import("@/app/admin/actions");
+    await chooseCustomerAction(b);
+    const only = await html(await Admin());
+    expect(only).toContain(`/admin/panel/${b}`);
+    expect(only).not.toContain(`/admin/panel/${a}`);
+    await chooseCustomerAction(crypto.randomUUID()); // olmayan müşteri seçimi değiştirmez
+    expect(web.jar.get("musteri")).toBe(b);
+    await chooseCustomerAction(null);
+    expect(await html(await Admin())).toContain(`/admin/panel/${a}`);
     const { default: Connections } = await import("@/app/admin/baglantilar/page");
     const c = await html(createElement("div", null, await Connections({ searchParams: Promise.resolve({ ekle: "ai" }) })));
     expect(c).toContain("API anahtarı");
     expect(c).not.toMatch(/api\/oauth\/(linkedin|ai)/);
     expect(c).toContain("?ekle=linkedin#token");
   });
+});
+
+test("müşteri seçimini yalnızca yönetici değiştirir", async () => {
+  const { chooseCustomerAction } = await import("@/app/admin/actions");
+  const admin = web.user;
+  web.user = { id: "", role: "customer", customerId: a };
+  try { await expect(chooseCustomerAction(b)).rejects.toThrow("NOT_FOUND"); } finally { web.user = admin; }
+  expect(web.jar.size).toBe(0);
 });
 
 describe("token ile bağlama", () => {

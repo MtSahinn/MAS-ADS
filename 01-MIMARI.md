@@ -130,6 +130,7 @@ Aynı kurallarla beş agent paralel çalıştı. Koordinatör şemayı, sözleş
 - Açılış düzeyi `src/lib/geo/start.ts` içinde: iller. Bütün tıklamalar tek ildense o ilin ilçeleri.
 - Türkiye sınırları: © OpenStreetMap katkıcıları (ODbL 1.0), geoBoundaries. Yeniden üretmek için `panel/scripts/build-tr-maps.mjs`.
 - Hollanda sınırları CBS, Kadaster ve PDOK'tan (CC BY 4.0). Belediyeler 2026, mahalle adları 2025, posta kodları 2024 tarihli.
+- Yöneticinin müşteri seçimi `musteri` çerezinde durur ve `src/lib/customer-choice.ts` ile okunur. Yalnızca görünüm tercihidir, erişim hakkı vermez; müşteri paneli bu çerezi okumaz.
 - Hollanda haritasını yeniden üretmek için `panel/scripts/build-nl-maps.mjs`. Çıktılar `public/maps/nl.json`, `public/maps/nl-pc4/` ve `src/lib/geo/nl.json`.
 
 ## Arayüz

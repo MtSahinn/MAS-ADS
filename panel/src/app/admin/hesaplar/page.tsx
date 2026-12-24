@@ -4,6 +4,7 @@ import { AccountList, PlatformRow } from "@/components/panel/accounts";
 import { Empty } from "@/components/panel/empty";
 import { Badge, buttonClass, Card, PageHeader } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/session";
+import { getCustomerChoice } from "@/lib/customer-choice";
 import { getAllAccounts, getCredentialPlatforms, platformStates } from "@/lib/reports/accounts";
 import { syncSocialAccountAction } from "./actions";
 
@@ -11,10 +12,11 @@ export const metadata: Metadata = { title: "Bağlı hesaplar" };
 
 export default async function AccountsPage() {
   await requireAdmin();
-  const [businesses, credentials] = await Promise.all([getAllAccounts(), getCredentialPlatforms()]);
+  const [all, credentials, { selected }] = await Promise.all([getAllAccounts(), getCredentialPlatforms(), getCustomerChoice()]);
+  const businesses = selected ? all.filter((b) => b.id === selected.id) : all;
   return (
     <>
-      <PageHeader title="Bağlı hesaplar" description="Verisi okunan reklam ve paylaşım hesapları, işletmelere göre.">
+      <PageHeader title="Bağlı hesaplar" description={selected ? `${selected.name} için verisi okunan reklam ve paylaşım hesapları.` : "Verisi okunan reklam ve paylaşım hesapları, işletmelere göre."}>
         <Link href="/admin/baglantilar" className={buttonClass()}>Hesap bağla</Link>
       </PageHeader>
       <PlatformRow states={platformStates(businesses.flatMap((b) => b.ads), credentials)} />

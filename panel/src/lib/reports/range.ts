@@ -68,6 +68,3 @@ export function parseFilters(sp: SearchParams, today: string = todayInIstanbul()
   }
   return { preset: "ozel", range: { from: start, to }, notice, ...common };
 }
-
-/** Özet sayfasındaki işletme seçimi (?isletme=). Var olup olmadığına sorgu bakar. */
-export const parseBusiness = (sp: SearchParams): string | null => z.uuid().safeParse(sp.isletme).data ?? null;

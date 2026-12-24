@@ -2,7 +2,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { donutArcs } from "@/components/panel/spend-arcs";
 import { t, type Db } from "@/lib/db";
 import type { Platform } from "@/lib/db/schema";
-import { parseBusiness } from "@/lib/reports/range";
+import { pickCustomer } from "@/lib/customer-choice";
+import { getMapAccounts } from "@/lib/reports/map";
+import { getGeo } from "@/lib/reports/queries";
 import { getSpend, type SpendReport } from "@/lib/reports/spend";
 import { freshDb, makeCustomer } from "./helpers/db";
 
@@ -46,6 +48,17 @@ describe("gerçek ve demo hesaplar birlikte", () => {
     await word(g, "bir", 4, "2026-12-12"); await word(g, "bir", 500, "2026-12-13"); await word(g2, "iki", 30); await word(d, "demo kelime", 7000);
   });
 
+  it("harita: gerçek hesap varken demo girmez, tüm müşteriler birlikte gösterilir", async () => {
+    expect(await getMapAccounts(null, range, null)).toEqual({ source: "live", excludedDemo: true, platforms: ["google", "linkedin", "meta"], currencies: ["USD", "EUR"] });
+    expect(await getMapAccounts(a, range, "google")).toMatchObject({ currencies: ["EUR"], platforms: ["google", "meta"] });
+    expect(await getMapAccounts(a, range, "tiktok")).toMatchObject({ currencies: [] });
+    expect(await getMapAccounts(demo, range, null)).toMatchObject({ source: "demo", excludedDemo: false });
+    expect(await getMapAccounts(bare, range, null)).toEqual({ source: null, excludedDemo: false, platforms: [], currencies: [] });
+    const codes = async (customerId: string | null, source: "live" | "demo") => (await getGeo({ customerId, source, range, currency: "EUR" }, "region")).rows.map((r) => [r.code, r.costMicros / EUR]);
+    expect(await codes(null, "live")).toEqual([["?", 80], ["NL-ZH", 45], ["?NL:Bilinmeyen", 40], ["NL-NH", 25], ["NL-UT", 16]]);
+    expect(await codes(b, "live")).toEqual([["?", 80], ["NL-ZH", 20]]);
+    expect(await codes(demo, "demo")).toEqual([["TR-06", 7000]]);
+  });
   it("paylar, sıra ve toplam yalnızca gerçek hesaplardan", async () => {
     const r = await get();
     expect(r).toMatchObject({ currency: "USD", totalMicros: 900 * EUR, demo: false, excludedDemo: true, selected: null, notFound: false, lastSpend: null });
@@ -124,10 +137,10 @@ describe("yalnızca demo hesaplar", () => {
   });
 });
 
-it("işletme parametresi doğrulanır", () => {
-  const id = crypto.randomUUID();
-  expect(parseBusiness({ isletme: id })).toBe(id);
-  for (const isletme of [undefined, "", "1", "' or 1=1", [id, id]]) expect(parseBusiness({ isletme })).toBeNull();
+it("müşteri seçimi yalnızca var olan müşteriyi kabul eder", () => {
+  const mine = { id: crypto.randomUUID(), name: "A" };
+  expect(pickCustomer([mine], mine.id)).toBe(mine);
+  for (const v of [undefined, null, "", "1", "' or 1=1", [mine.id], crypto.randomUUID()]) expect(pickCustomer([mine], v)).toBeNull();
 });
 
 describe("halka dilimleri", () => {

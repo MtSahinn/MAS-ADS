@@ -18,7 +18,7 @@ export default async function AdminCustomerPage({ params, searchParams }: { para
   if (!customer) notFound();
   return (
     <>
-      <p className="mb-3 text-sm"><Link href="/admin" className="text-ana hover:underline"><span aria-hidden="true">← </span>Tüm müşteriler</Link></p>
+      <p className="mb-3 text-sm"><Link href="/admin" className="text-ana hover:underline"><span aria-hidden="true">← </span>Özet</Link></p>
       <Dashboard customer={customer} isAdmin searchParams={await searchParams} />
     </>
   );

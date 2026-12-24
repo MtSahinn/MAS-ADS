@@ -121,7 +121,7 @@ describe("liste ve erişim", () => {
     expect(first).not.toHaveProperty("thumbnail");
   });
   test("süzgeç: geçersiz değer varsayılana düşer, adres geri okunur", () => {
-    expect(parsePostFilters({ ag: "x", donem: "1", sirala: "y", musteri: "' or 1=1", adet: "9999999" })).toEqual({ network: null, period: "hepsi", sort: "yeni", customerId: null, limit: 50 });
+    expect(parsePostFilters({ ag: "x", donem: "1", sirala: "y", musteri: "' or 1=1", adet: "9999999" })).toEqual({ network: null, period: "hepsi", sort: "yeni", limit: 50 });
     const f = parsePostFilters({ ag: "facebook", donem: "30", sirala: "begeni", adet: "100" });
     expect(parsePostFilters(Object.fromEntries(new URLSearchParams(postQuery(f))))).toEqual(f);
   });

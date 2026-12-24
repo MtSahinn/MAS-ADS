@@ -13,8 +13,6 @@ import { Segmented } from "./segmented";
 type Patch = Record<string, string | null>;
 type Props = {
   filters: Filters; today: string; platforms?: Platform[]; currencies?: string[]; currency?: string | null; children: ReactNode;
-  /** Filtre değişirken adreste korunacak ek parametreler. Burada adı geçmeyen parametre düşer. */
-  keep?: Patch;
   /** Doluysa dikey yerleşim: solda filtre ve altında bu içerik, sağda children. */
   aside?: ReactNode;
   /** Dikey yerleşimde iki sütunun altında, tam genişlikte. */
@@ -31,7 +29,7 @@ export function useFilterNav(): FilterNav {
 const selectClass = "h-10 rounded-md border border-kenar bg-zemin px-3 text-sm";
 
 /** Filtre satırı ve kapsadığı içerik. Yeni veri gelirken önceki görünüm soluk halde yerinde kalır. */
-export function FilterFrame({ filters, today, platforms = [], currencies = [], currency, children, keep, aside, below }: Props) {
+export function FilterFrame({ filters, today, platforms = [], currencies = [], currency, children, aside, below }: Props) {
   const router = useRouter();
   const path = usePathname();
   const [pending, start] = useTransition();
@@ -45,7 +43,7 @@ export function FilterFrame({ filters, today, platforms = [], currencies = [], c
     const q = new URLSearchParams();
     const now: Patch = {
       aralik: filters.preset, baslangic: filters.preset === "ozel" ? filters.range.from : null, bitis: filters.preset === "ozel" ? filters.range.to : null,
-      platform: filters.platform, para: filters.currency, ...keep, ...patch,
+      platform: filters.platform, para: filters.currency, ...patch,
     };
     for (const [k, v] of Object.entries(now)) if (v) q.set(k, v);
     return `${path}?${q}`;

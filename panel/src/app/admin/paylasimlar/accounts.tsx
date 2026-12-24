@@ -115,7 +115,7 @@ export function LinkedAccounts({ accounts }: { accounts: SocialAccountRow[] }) {
   );
 }
 
-export function Connections({ connections, customerId, showSetup }: { connections: MetaConnection[]; customerId: string | null; /** Henüz canlı hesap yoksa adımlar açık durur. */ showSetup: boolean }) {
+export function Connections({ connections, showSetup }: { connections: MetaConnection[]; /** Henüz canlı hesap yoksa adımlar açık durur. */ showSetup: boolean }) {
   const now = new Date();
   return (
     <Card title="Meta bağlantıları" action={!showSetup && <ConnectButton variant="secondary" />}>
@@ -126,7 +126,7 @@ export function Connections({ connections, customerId, showSetup }: { connection
             return (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0">
                 <p className="min-w-0 font-medium break-words">{c.label} {expired ? <Badge tone="bad">Süresi doldu</Badge> : c.status === "error" && <Badge tone="bad">Hatalı</Badge>}</p>
-                <Link href={`/admin/paylasimlar?baglanti=${c.id}${customerId ? `&musteri=${customerId}` : ""}`} prefetch={false} className={buttonClass("secondary")}>Hesapları listele</Link>
+                <Link href={`/admin/paylasimlar?baglanti=${c.id}`} prefetch={false} className={buttonClass("secondary")}>Hesapları listele</Link>
               </li>
             );
           })}

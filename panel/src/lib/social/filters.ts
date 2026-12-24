@@ -11,15 +11,14 @@ export const SORT_LABEL: Record<PostSort, string> = { yeni: "En yeni", izlenme: 
 
 export const PAGE_SIZE = 50;
 const MAX_SHOWN = 500;
-export type PostFilters = { network: Network | null; period: Period; sort: PostSort; customerId: string | null; limit: number };
+export type PostFilters = { network: Network | null; period: Period; sort: PostSort; limit: number };
 
-/** Geçersiz parametre hata üretmez, varsayılana düşer. customerId yalnızca yönetici sayfasında kullanılır. */
+/** Geçersiz parametre hata üretmez, varsayılana düşer. */
 export function parsePostFilters(sp: SearchParams): PostFilters {
   return {
     network: z.enum(["instagram", "facebook"]).safeParse(sp.ag).data ?? null,
     period: z.enum(PERIODS).safeParse(sp.donem).data ?? "hepsi",
     sort: z.enum(SORTS).safeParse(sp.sirala).data ?? "yeni",
-    customerId: z.guid().safeParse(sp.musteri).data ?? null,
     limit: z.coerce.number().int().min(PAGE_SIZE).max(MAX_SHOWN).safeParse(sp.adet).data ?? PAGE_SIZE,
   };
 }
@@ -27,7 +26,6 @@ export function parsePostFilters(sp: SearchParams): PostFilters {
 /** Varsayılan değerler adrese yazılmaz. */
 export function postQuery(f: PostFilters): string {
   const q = new URLSearchParams();
-  if (f.customerId) q.set("musteri", f.customerId);
   if (f.network) q.set("ag", f.network);
   if (f.period !== "hepsi") q.set("donem", f.period);
   if (f.sort !== "yeni") q.set("sirala", f.sort);
